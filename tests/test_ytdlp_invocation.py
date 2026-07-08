@@ -13,13 +13,14 @@ def test_ytdlp_ffmpeg_args_points_at_resolved_ffmpeg_dir():
 def test_download_source_passes_ffmpeg_location(monkeypatch, tmp_path):
     commands = []
 
-    def fake_run(cmd):
+    def fake_run_ytdlp(cmd, url):
         commands.append(cmd)
+        assert url == "https://example.com/track"
         (tmp_path / "source.m4a").write_bytes(b"audio")
         (tmp_path / "source.info.json").write_text("{}")
         return None
 
-    monkeypatch.setattr(server, "run", fake_run)
+    monkeypatch.setattr(server, "run_ytdlp", fake_run_ytdlp)
 
     audio_path, info_path, thumbnail_path = server.download_source("https://example.com/track", tmp_path)
 

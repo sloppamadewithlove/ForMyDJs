@@ -208,6 +208,8 @@ jobs:
             - Linux: install `ffmpeg` with your package manager and install `yt-dlp`
             - Windows: install `ffmpeg` and `yt-dlp` with Scoop, winget, or another package manager
 
+            There is no Windows `.exe` or Linux desktop package in this release. Windows and Linux users should use the CLI/source install path until those desktop packages exist.
+
             Or update an existing install:
 
             ```bash

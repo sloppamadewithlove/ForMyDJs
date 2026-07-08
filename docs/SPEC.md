@@ -51,6 +51,8 @@ The current runnable implementation remains:
 - Browser/WebKit UI in `app/static/`.
 - macOS wrapper built by `scripts/build-macos-app.sh`.
 
+The wrapper architecture and current platform status are documented in `docs/WRAPPER_APPS.md`. The macOS wrapper exists today. Windows and Linux desktop wrappers are product direction, not current shipped packages.
+
 The migration path should be incremental: keep the current app working while moving packaging/runtime toward the cross-platform direction.
 
 ## Bundled Tools
@@ -327,6 +329,7 @@ Cross-platform packaging:
 - Include license notices for bundled tools and key detection dependencies.
 - Optimize for one shared implementation with per-OS portable packages.
 - Keep Python as the engine short term if it keeps momentum; replace it only if cross-platform packaging proves painful or unreliable.
+- Keep `docs/WRAPPER_APPS.md` accurate whenever wrapper scripts or release packages change.
 
 Storage:
 

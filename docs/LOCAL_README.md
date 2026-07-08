@@ -7,6 +7,7 @@ Read this before continuing product or implementation work. The public README sh
 - Repo: `https://github.com/sloppamadewithlove/ForMyDJs`
 - Current runnable app: Python local server in `app/server.py` plus web UI in `app/static/`.
 - Current macOS wrapper: `scripts/build-macos-app.sh` builds `dist/ForMyDJ.app`.
+- Wrapper architecture/status: `docs/WRAPPER_APPS.md`.
 - Public README is intentionally conservative and should not be treated as the final product promise.
 - Product source of truth: `docs/SPEC.md`.
 
@@ -34,6 +35,7 @@ Read this before continuing product or implementation work. The public README sh
 - Linux: AppImage or portable `.zip` later.
 - Prefer portable packages before full installers.
 - Current Python/WebKit implementation should keep working while migration happens.
+- Current repo does not yet include Windows or Linux desktop wrapper scripts.
 
 ## Tooling Direction
 

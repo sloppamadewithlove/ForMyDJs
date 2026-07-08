@@ -4,9 +4,10 @@ ForMyDJ is a local, cross-platform tool for turning authorized music links and a
 
 ## Download ForMyDJ
 
-### I just want to use the app
+### macOS desktop app
 
-Use the latest macOS app release:
+Use the latest macOS app release. This is the normal download path for Mac
+users:
 
 1. Open the [latest release](https://github.com/sloppamadewithlove/ForMyDJs/releases/latest).
 2. Download `ForMyDJ-macOS-*.zip`.
@@ -26,14 +27,33 @@ Those tools are what let ForMyDJ fetch authorized SoundCloud/YouTube media and
 convert it into DJ-library-ready audio. The product goal is to bundle these
 inside the macOS release so regular users only download ForMyDJ.
 
-### I am a developer or source-code user
+### Windows and Linux
+
+There is no Windows `.exe` or Linux desktop package yet. Windows and Linux
+users can use the source/CLI install today:
+
+```bash
+pip install "git+https://github.com/sloppamadewithlove/ForMyDJs.git"
+formydj version
+```
+
+CLI installs also need the local media tools:
+
+- Windows: install `ffmpeg` and `yt-dlp` with Scoop, winget, or another package manager.
+- Linux: install `ffmpeg` with your package manager and install `yt-dlp`.
+
+After installing, run `formydj serve` for the local browser UI or use
+`formydj url ...` / `formydj file ...` directly from the terminal.
+
+### Source-code users
 
 Use the repo source, CLI, or Docker paths below. Docker is only for people who
 want an isolated development/source-code environment. Regular app users do not
 need Docker.
 
-The GitHub **Code -> Download ZIP** button downloads the source code, not the
-ready-to-use Mac app. Most people should use the release ZIP above.
+The GitHub **Code -> Download ZIP** button downloads the source code, not a
+ready-to-use desktop app. Mac users should use the release ZIP above. Windows
+users should use the CLI/source path until a Windows desktop package exists.
 
 ## What ForMyDJ Does
 
@@ -67,6 +87,8 @@ For source-code installs:
 - Python 3.9 through 3.12.
 - Xcode Command Line Tools, only if you are building the desktop wrapper.
 - Docker Desktop, only if you choose the optional Docker path.
+- Windows users need `ffmpeg` and `yt-dlp` from Scoop, winget, or another
+  package manager until a Windows desktop package exists.
 
 ## Security And Privacy
 
@@ -102,13 +124,17 @@ environment that already contains Python, `ffmpeg`, and `yt-dlp`.
 ## Public Release Strategy
 
 ForMyDJ is meant to be easy for DJs and non-technical users. The intended
-public download flow is the macOS release ZIP, not the source-code ZIP and not
-Docker.
+public download flow today is the macOS release ZIP, not the source-code ZIP
+and not Docker.
 
 - Current release flow: users download `ForMyDJ.app` and install `ffmpeg` /
   `yt-dlp` once with Homebrew.
+- Current Windows/Linux flow: users install the CLI from source with Python
+  plus local `ffmpeg` and `yt-dlp`.
 - Target release flow: users download only `ForMyDJ.app`; the app release
   bundles the tested media tools it needs.
+- Future Windows release flow: users download a portable ZIP containing
+  `ForMyDJ.exe` and bundled media tools.
 - Developer flow: source-code users can run the Python CLI, browser mode, or
   Docker environment.
 
@@ -239,13 +265,15 @@ the app yourself from source:
 
 ```bash
 git clone https://github.com/sloppamadewithlove/ForMyDJs.git
-cd ForMyDJ
+cd ForMyDJs
 brew install ffmpeg yt-dlp
 ./scripts/build-macos-app.sh
 open dist/ForMyDJ.app
 ```
 
 The app starts a local engine at `http://127.0.0.1:8765` inside its own window. Finished files are saved to the folder you choose on first launch — ForMyDJ does not pick one for you.
+
+See [docs/WRAPPER_APPS.md](docs/WRAPPER_APPS.md) for how the macOS wrapper works and the current Windows/Linux wrapper status.
 
 ### Ask your AI assistant to install it for you
 
@@ -342,6 +370,8 @@ container cannot open the native macOS folder picker.
 SoundCloud/YouTube media and metadata. ForMyDJ is the workflow layer around
 those tools: queueing, format choice, metadata cleanup, warnings, and the UI.
 
+Windows and Linux desktop wrappers are not shipped yet. The intended Windows release is a portable ZIP containing `ForMyDJ.exe` plus bundled media tools. Until that exists, Windows/Linux users should use the CLI/source path.
+
 ## How To Use
 
 1. Click the **Folder** chip and choose where finished files should land. ForMyDJ does not pick a default — you designate the folder, and the Download button stays disabled until one is chosen.
@@ -381,6 +411,7 @@ skills/
 Sources/ForMyDJ/     Experimental native SwiftUI implementation
 pyproject.toml       Installable Python package (exposes `formydj` CLI)
 docs/SPEC.md         Product and technical spec
+docs/WRAPPER_APPS.md Desktop wrapper architecture and platform status
 ```
 
 The supported runnable surfaces today are the `formydj` CLI (cross-platform) and the macOS WebKit app. The SwiftUI source is kept in the repo as an experimental native direction.
