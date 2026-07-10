@@ -11,7 +11,12 @@ LAUNCHER_M="$ROOT/dist/launcher.m"
 
 rm -rf "$APP"
 mkdir -p "$MACOS" "$RESOURCES"
-cp -R "$ROOT/app" "$RESOURCES/app"
+mkdir -p "$RESOURCES/app"
+rsync -a \
+  --exclude '.DS_Store' \
+  --exclude '__pycache__/' \
+  --exclude '*.py[co]' \
+  "$ROOT/app/" "$RESOURCES/app/"
 
 ICON_SOURCE="$ROOT/assets/app-icon-source.png"
 ICON_KEY=""
