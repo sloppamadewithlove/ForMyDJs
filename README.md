@@ -416,6 +416,7 @@ skills/
   gemini/skill.toml  Gemini CLI skill manifest
 pyproject.toml       Installable Python package (exposes `formydj` CLI)
 docs/SPEC.md         Product and technical spec
+docs/ARCHITECTURE.md Dependency direction and module ownership
 docs/WRAPPER_APPS.md Desktop wrapper architecture and platform status
 ```
 
@@ -423,6 +424,9 @@ The Python engine is the single application core. The `formydj` CLI calls it
 directly, while browser mode and the macOS WebKit wrapper both serve the same
 static UI over its local HTTP API. Platform wrappers are intentionally thin so
 product behavior does not fork between desktop implementations.
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the dependency layers,
+module ownership rules, and the rationale for the build-free browser boundary.
 
 ## Development
 
