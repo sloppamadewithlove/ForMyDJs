@@ -1,7 +1,7 @@
 import array
 import math
 
-from app.server import estimate_bpm
+from app.audio_analysis import estimate_bpm
 
 RATE = 8000
 

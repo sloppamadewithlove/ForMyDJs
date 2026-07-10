@@ -397,8 +397,9 @@ The best available path is:
 ```text
 app/
   config.py          Shared runtime settings and application paths
-  tooling.py         External media-tool discovery
+  tooling.py         External media-tool discovery and command execution
   updates.py         GitHub release checks and cache
+  audio_analysis.py  Key, BPM, waveform, and decode pipeline
   server.py          Local media, job, and HTTP engine
   cli.py             `formydj` CLI entry point
   static/            Browser UI used by both browser mode and the macOS wrapper
