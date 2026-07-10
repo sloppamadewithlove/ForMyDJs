@@ -5,7 +5,7 @@ Read this before continuing product or implementation work. The public README sh
 ## Current State
 
 - Repo: `https://github.com/sloppamadewithlove/ForMyDJs`
-- Current runnable app: Python local server in `app/server.py` plus web UI in `app/static/`.
+- Current runnable app: Python services with the local HTTP API in `app/http_api.py`, launched through `python3 -m app.server`, plus the web UI in `app/static/`.
 - Current macOS wrapper: `scripts/build-macos-app.sh` builds `dist/ForMyDJ.app`.
 - Wrapper architecture/status: `docs/WRAPPER_APPS.md`.
 - Public README is intentionally conservative and should not be treated as the final product promise.

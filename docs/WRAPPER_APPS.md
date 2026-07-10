@@ -4,7 +4,8 @@ ForMyDJ's current desktop app is a wrapper around the shared local app, not a se
 
 The shared app is:
 
-- Python engine: `app/server.py`
+- Python engine: `app/` services plus the HTTP implementation in `app/http_api.py`
+- Stable launcher: `python3 -m app.server`
 - Web UI: `app/static/`
 - Local URL: `http://127.0.0.1:8765`
 

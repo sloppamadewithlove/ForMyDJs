@@ -20,8 +20,8 @@ import json
 import sys
 from pathlib import Path
 
-from app import jobs as job_service
-from app import media, server, updates
+from app import http_api, jobs as job_service
+from app import media, updates
 from app.config import VERSION
 
 
@@ -133,7 +133,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         os.environ["FORMYDJ_PORT"] = str(args.port)
     if args.no_browser:
         os.environ["FORMYDJ_NO_BROWSER"] = "1"
-    server.main()
+    http_api.main()
     return 0
 
 

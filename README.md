@@ -402,7 +402,8 @@ app/
   audio_analysis.py  Key, BPM, waveform, and decode pipeline
   media.py           Source probing, metadata, passthrough, and conversion
   jobs.py            Shared CLI/HTTP job lifecycle and report persistence
-  server.py          Local HTTP composition root and compatibility facade
+  http_api.py        Static-file server and local JSON API
+  server.py          Stable `python -m app.server` launcher
   cli.py             `formydj` CLI entry point
   static/            Browser UI used by both browser mode and the macOS wrapper
 scripts/

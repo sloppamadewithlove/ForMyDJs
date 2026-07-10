@@ -47,7 +47,7 @@ Use portable packages before full installers. Portable packages fit the open-sou
 
 The current runnable implementation remains:
 
-- Local Python server in `app/server.py`.
+- Local Python HTTP API in `app/http_api.py`, with `app/server.py` retained as the stable launcher.
 - Browser/WebKit UI in `app/static/`.
 - macOS wrapper built by `scripts/build-macos-app.sh`.
 

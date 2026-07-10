@@ -6,7 +6,7 @@ the user picks where their music lands. These tests pin the corrected behavior:
 
   - The API rejects job submissions and uploads with no output_dir.
   - The /api/jobs GET response returns default_output: None (UI must prompt).
-  - server.main() does not create ~/Downloads/ForMyDJ on launch.
+  - http_api.main() does not create ~/Downloads/ForMyDJ on launch.
 """
 
 import io
@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from app import server
+from app import http_api
 
 
 class _FakeHeaders(dict):
@@ -25,7 +25,7 @@ class _FakeHeaders(dict):
 
 def _make_handler(body: bytes, *, content_type: str = "application/json"):
     """Build a minimal Handler instance suitable for direct method calls."""
-    handler = server.Handler.__new__(server.Handler)
+    handler = http_api.Handler.__new__(http_api.Handler)
     handler.rfile = io.BytesIO(body)
     handler.wfile = io.BytesIO()
     handler.headers = _FakeHeaders({
@@ -86,7 +86,7 @@ class TestJobsRejectsEmptyOutputDir:
 
 class TestJobsListSignalsNoDefault:
     def test_get_jobs_returns_null_default_output(self):
-        handler = server.Handler.__new__(server.Handler)
+        handler = http_api.Handler.__new__(http_api.Handler)
         handler.path = "/api/jobs"
         handler.responses = []
 
@@ -94,7 +94,7 @@ class TestJobsListSignalsNoDefault:
             handler.responses.append((status, payload))
 
         handler.send_json = _capture
-        with patch("app.server.public_jobs", return_value=[]):
+        with patch("app.http_api.public_jobs", return_value=[]):
             handler.do_GET()
 
         status, payload = handler.responses[-1]
@@ -105,7 +105,7 @@ class TestJobsListSignalsNoDefault:
 
     def test_get_jobs_returns_configured_default_output(self, monkeypatch):
         monkeypatch.setenv("FORMYDJ_OUTPUT_DIR", "/downloads")
-        handler = server.Handler.__new__(server.Handler)
+        handler = http_api.Handler.__new__(http_api.Handler)
         handler.path = "/api/jobs"
         handler.responses = []
 
@@ -113,7 +113,7 @@ class TestJobsListSignalsNoDefault:
             handler.responses.append((status, payload))
 
         handler.send_json = _capture
-        with patch("app.server.public_jobs", return_value=[]):
+        with patch("app.http_api.public_jobs", return_value=[]):
             handler.do_GET()
 
         status, payload = handler.responses[-1]
@@ -129,18 +129,18 @@ class TestMainDoesNotAutoCreateFolder:
         the path was never created.
         """
         sentinel = tmp_path / "should-not-exist"
-        monkeypatch.setattr(server, "DEFAULT_OUTPUT", sentinel)
+        monkeypatch.setattr(http_api, "DEFAULT_OUTPUT", sentinel)
 
         # Stub serve_forever so main() exits immediately after setup.
         class _StubServer:
             def __init__(self, *_a, **_kw): pass
             def serve_forever(self): pass
 
-        monkeypatch.setattr(server, "ThreadingHTTPServer", _StubServer)
-        monkeypatch.setattr(server, "webbrowser", MagicMock())
-        monkeypatch.setattr(server.threading, "Timer", lambda *a, **kw: MagicMock())
+        monkeypatch.setattr(http_api, "ThreadingHTTPServer", _StubServer)
+        monkeypatch.setattr(http_api, "webbrowser", MagicMock())
+        monkeypatch.setattr(http_api.threading, "Timer", lambda *a, **kw: MagicMock())
 
-        server.main()
+        http_api.main()
 
         assert not sentinel.exists(), (
             "DEFAULT_OUTPUT must not be created at server startup — the user picks."
