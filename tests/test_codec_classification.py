@@ -1,4 +1,4 @@
-from app.server import LOSSY_CODECS
+from app.media import LOSSY_CODECS
 
 
 def test_lossy_codecs_is_frozenset():

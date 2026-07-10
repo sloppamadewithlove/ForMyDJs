@@ -3,7 +3,8 @@ import subprocess
 
 import pytest
 
-from app.server import FFMPEG, FFPROBE, convert_audio
+from app.media import convert_audio, copy_original
+from app.tooling import FFMPEG, FFPROBE
 
 
 @pytest.fixture
@@ -71,10 +72,6 @@ def test_wav_never_embeds_cover(workspace):
     assert output.exists()
     assert output.suffix == ".wav"
     assert video_streams(output) == []
-
-
-from app.server import copy_original
-
 
 def test_copy_original_preserves_audio_codec(workspace):
     src, cover, out = workspace

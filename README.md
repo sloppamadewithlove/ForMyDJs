@@ -400,7 +400,8 @@ app/
   tooling.py         External media-tool discovery and command execution
   updates.py         GitHub release checks and cache
   audio_analysis.py  Key, BPM, waveform, and decode pipeline
-  server.py          Local media, job, and HTTP engine
+  media.py           Source probing, metadata, passthrough, and conversion
+  server.py          Job orchestration and local HTTP composition root
   cli.py             `formydj` CLI entry point
   static/            Browser UI used by both browser mode and the macOS wrapper
 scripts/

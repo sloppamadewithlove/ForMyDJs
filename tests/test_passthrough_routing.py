@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.server import can_passthrough, normalize_suffix
+from app.media import can_passthrough, normalize_suffix
 
 
 class TestNormalizeSuffix:

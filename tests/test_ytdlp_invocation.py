@@ -1,12 +1,12 @@
 from pathlib import Path
 
-from app import server
+from app import media
 
 
 def test_ytdlp_ffmpeg_args_points_at_resolved_ffmpeg_dir():
-    assert server.ytdlp_ffmpeg_args() == [
+    assert media.ytdlp_ffmpeg_args() == [
         "--ffmpeg-location",
-        str(Path(server.FFMPEG).parent),
+        str(Path(media.FFMPEG).parent),
     ]
 
 
@@ -20,12 +20,12 @@ def test_download_source_passes_ffmpeg_location(monkeypatch, tmp_path):
         (tmp_path / "source.info.json").write_text("{}")
         return None
 
-    monkeypatch.setattr(server, "run_ytdlp", fake_run_ytdlp)
+    monkeypatch.setattr(media, "run_ytdlp", fake_run_ytdlp)
 
-    audio_path, info_path, thumbnail_path = server.download_source("https://example.com/track", tmp_path)
+    audio_path, info_path, thumbnail_path = media.download_source("https://example.com/track", tmp_path)
 
     assert audio_path == tmp_path / "source.m4a"
     assert info_path == tmp_path / "source.info.json"
     assert thumbnail_path is None
     assert "--ffmpeg-location" in commands[0]
-    assert str(Path(server.FFMPEG).parent) in commands[0]
+    assert str(Path(media.FFMPEG).parent) in commands[0]

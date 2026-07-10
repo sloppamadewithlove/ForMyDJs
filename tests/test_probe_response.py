@@ -1,4 +1,4 @@
-from app.server import build_probe_response
+from app.media import build_probe_response
 
 
 def test_lossy_opus_source():
