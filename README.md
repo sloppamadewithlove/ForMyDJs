@@ -398,7 +398,6 @@ The best available path is:
 app/
   server.py          Local Python download/conversion engine
   cli.py             `formydj` CLI entry point
-  desktop.py         Python desktop helper
   static/            Browser UI used by both browser mode and the macOS wrapper
 scripts/
   build-macos-app.sh Build the WebKit-based macOS app wrapper
@@ -408,13 +407,15 @@ skills/
   claude/SKILL.md    Claude Code skill manifest
   codex/AGENTS.md    Codex / generic agent guidance
   gemini/skill.toml  Gemini CLI skill manifest
-Sources/ForMyDJ/     Experimental native SwiftUI implementation
 pyproject.toml       Installable Python package (exposes `formydj` CLI)
 docs/SPEC.md         Product and technical spec
 docs/WRAPPER_APPS.md Desktop wrapper architecture and platform status
 ```
 
-The supported runnable surfaces today are the `formydj` CLI (cross-platform) and the macOS WebKit app. The SwiftUI source is kept in the repo as an experimental native direction.
+The Python engine is the single application core. The `formydj` CLI calls it
+directly, while browser mode and the macOS WebKit wrapper both serve the same
+static UI over its local HTTP API. Platform wrappers are intentionally thin so
+product behavior does not fork between desktop implementations.
 
 ## Development
 
@@ -424,10 +425,11 @@ Run locally:
 ./scripts/run-local.sh
 ```
 
-Check Python syntax:
+Check Python syntax and tests:
 
 ```bash
-python3 -m py_compile app/server.py app/desktop.py
+python3 -m compileall -q app
+python3 -m pytest -q
 ```
 
 Build the macOS wrapper:

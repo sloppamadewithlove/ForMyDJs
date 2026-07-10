@@ -43,7 +43,7 @@ formydj = "app.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
-exclude = ["tests*", "scripts*", "dist*", ".build*", "Sources*"]
+exclude = ["tests*", "scripts*", "dist*"]
 
 [tool.setuptools.package-data]
 "app" = ["static/*", "static/**/*"]

@@ -28,7 +28,8 @@ Build the desktop wrapper:
 Run:
 
 ```bash
-python3 -m py_compile app/server.py app/desktop.py
+python3 -m compileall -q app
+python3 -m pytest -q
 ./scripts/build-macos-app.sh
 gitleaks git --no-banner --redact --log-opts="--all" .
 gitleaks dir --no-banner --redact .
