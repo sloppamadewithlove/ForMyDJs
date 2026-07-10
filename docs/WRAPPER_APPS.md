@@ -28,7 +28,7 @@ What the script does:
 2. Copies `app/` into `ForMyDJ.app/Contents/Resources/app`.
 3. Generates the macOS `Info.plist`.
 4. Builds a small Objective-C Cocoa/WebKit launcher.
-5. The launcher starts `/usr/bin/python3 app/server.py` with `FORMYDJ_NO_BROWSER=1`.
+5. The launcher starts `/usr/bin/python3 -m app.server` with `FORMYDJ_NO_BROWSER=1`.
 6. The launcher opens `http://127.0.0.1:8765` inside a `WKWebView`.
 7. When the app quits, the launcher terminates the local engine.
 

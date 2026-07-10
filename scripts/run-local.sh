@@ -2,5 +2,4 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-python3 app/server.py
-
+python3 -m app.server

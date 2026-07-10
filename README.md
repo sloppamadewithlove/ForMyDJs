@@ -396,7 +396,10 @@ The best available path is:
 
 ```text
 app/
-  server.py          Local Python download/conversion engine
+  config.py          Shared runtime settings and application paths
+  tooling.py         External media-tool discovery
+  updates.py         GitHub release checks and cache
+  server.py          Local media, job, and HTTP engine
   cli.py             `formydj` CLI entry point
   static/            Browser UI used by both browser mode and the macOS wrapper
 scripts/

@@ -13,8 +13,6 @@ import subprocess
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
 import uuid
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
@@ -23,52 +21,33 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-VERSION = "0.2.0"
-GITHUB_REPO = "sloppamadewithlove/ForMyDJs"
-UPDATE_CHECK_TIMEOUT_SECONDS = 4
-
-ROOT = Path(__file__).resolve().parent
-STATIC = ROOT / "static"
-DEFAULT_OUTPUT = Path.home() / "Downloads" / "ForMyDJ"
-CACHE_DIR = Path.home() / "Library" / "Application Support" / "ForMyDJ"
-ACTIVE_METADATA = CACHE_DIR / "metadata-active.jsonl"
-MAX_ACTIVE_JOBS = 3
-MAX_KEY_SECONDS = 300
-KEY_SAMPLE_RATE = 11025
-PROBE_TIMEOUT_SECONDS = 10
-ANALYSIS_SAMPLE_RATE = 8000
-BPM_ANALYSIS_SECONDS = 90       # length of the window we actually analyse
-BPM_SKIP_SECONDS = 30          # skip the intro/breakdown so the groove drives tempo
-BPM_MIN = 70                   # perceptual reporting range (slowest beat)
-BPM_MAX = 180                  # perceptual reporting range (fastest beat)
-BPM_PRIOR_CENTER = 125.0       # log-normal tempo prior centre (house/techno/prog)
-BPM_PRIOR_SIGMA = 0.32         # prior width in natural-log space (~a third of an octave)
-BPM_KICK_CUTOFF_HZ = 200.0     # low-pass emphasis so the kick — not melody — drives onsets
-WAVEFORM_BUCKETS = 64
-UPDATE_CACHE = CACHE_DIR / "update-check.json"
-UPDATE_CHECK_MAX_AGE_SECONDS = 6 * 60 * 60  # 6 hours
+from app.config import (
+    ACTIVE_METADATA,
+    ANALYSIS_SAMPLE_RATE,
+    BPM_ANALYSIS_SECONDS,
+    BPM_KICK_CUTOFF_HZ,
+    BPM_MAX,
+    BPM_MIN,
+    BPM_PRIOR_CENTER,
+    BPM_PRIOR_SIGMA,
+    BPM_SKIP_SECONDS,
+    CACHE_DIR,
+    DEFAULT_OUTPUT,
+    KEY_SAMPLE_RATE,
+    MAX_ACTIVE_JOBS,
+    MAX_KEY_SECONDS,
+    PROBE_TIMEOUT_SECONDS,
+    STATIC,
+    VERSION,
+    WAVEFORM_BUCKETS,
+    configured_default_output,
+)
+from app.tooling import FFMPEG, FFPROBE, GZIP, YTDLP
+from app.updates import _parse_version, check_for_update, version_is_newer
 
 jobs_lock = threading.Lock()
 jobs = {}
 executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
-
-
-def tool(name):
-    for candidate in (
-        f"/opt/homebrew/bin/{name}",
-        f"/usr/local/bin/{name}",
-        f"/usr/bin/{name}",
-        f"/bin/{name}",
-    ):
-        if os.path.exists(candidate) and os.access(candidate, os.X_OK):
-            return candidate
-    raise RuntimeError(f"{name} was not found. Install it with Homebrew.")
-
-
-FFMPEG = tool("ffmpeg")
-FFPROBE = tool("ffprobe")
-YTDLP = tool("yt-dlp")
-GZIP = tool("gzip")
 
 # Used by metadata_from_info (post-download): explicit lossy membership test.
 # After ffprobe identifies the codec on disk, anything in this set triggers a
@@ -103,94 +82,6 @@ SUFFIX_ALIASES = {
     "aif": "aiff",
     "aifc": "aiff",
 }
-
-
-def _parse_version(value):
-    """Parse a semver-ish string into a comparable tuple, ignoring 'v' prefix and pre-release suffix."""
-    if not value:
-        return (0, 0, 0)
-    cleaned = value.strip().lstrip("vV")
-    base = re.split(r"[-+]", cleaned, maxsplit=1)[0]
-    parts = []
-    for chunk in base.split("."):
-        match = re.match(r"^(\d+)", chunk)
-        parts.append(int(match.group(1)) if match else 0)
-    while len(parts) < 3:
-        parts.append(0)
-    return tuple(parts[:3])
-
-
-def version_is_newer(candidate, current):
-    """True iff `candidate` represents a strictly newer version than `current`."""
-    return _parse_version(candidate) > _parse_version(current)
-
-
-def _read_update_cache():
-    try:
-        if not UPDATE_CACHE.exists():
-            return None
-        age = time.time() - UPDATE_CACHE.stat().st_mtime
-        if age > UPDATE_CHECK_MAX_AGE_SECONDS:
-            return None
-        return json.loads(UPDATE_CACHE.read_text())
-    except (OSError, ValueError):
-        return None
-
-
-def _write_update_cache(payload):
-    try:
-        UPDATE_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        UPDATE_CACHE.write_text(json.dumps(payload))
-    except OSError:
-        pass
-
-
-def check_for_update(force=False, timeout=UPDATE_CHECK_TIMEOUT_SECONDS):
-    """Check GitHub Releases for a newer ForMyDJ version.
-
-    Returns dict: {current, latest, update_available, html_url, checked_at, source}
-    On network failure, returns a payload with update_available=False and an error field.
-    Caches results for UPDATE_CACHE_MAX_AGE_SECONDS to avoid hammering the API.
-    """
-    if not force:
-        cached = _read_update_cache()
-        if cached:
-            cached["source"] = "cache"
-            return cached
-
-    payload = {
-        "current": VERSION,
-        "latest": None,
-        "update_available": False,
-        "html_url": None,
-        "checked_at": int(time.time()),
-        "source": "network",
-    }
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-    request = urllib.request.Request(url, headers={
-        "Accept": "application/vnd.github+json",
-        "User-Agent": f"ForMyDJ/{VERSION}",
-    })
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            data = json.loads(response.read().decode("utf-8"))
-        latest = data.get("tag_name") or data.get("name") or ""
-        payload["latest"] = latest
-        payload["html_url"] = data.get("html_url")
-        payload["update_available"] = bool(latest) and version_is_newer(latest, VERSION)
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError, OSError) as exc:
-        payload["error"] = str(exc)
-
-    _write_update_cache(payload)
-    return payload
-
-
-def configured_default_output():
-    """Optional explicit output folder for non-native environments such as Docker."""
-    value = os.environ.get("FORMYDJ_OUTPUT_DIR")
-    if not value:
-        return None
-    return Path(value).expanduser()
 
 
 def normalize_suffix(suffix):

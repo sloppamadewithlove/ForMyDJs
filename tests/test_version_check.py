@@ -8,8 +8,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.server import (
-    VERSION,
+from app import updates
+from app.config import VERSION
+from app.updates import (
     _parse_version,
     check_for_update,
     version_is_newer,
@@ -66,14 +67,12 @@ class TestVersionIsNewer:
 
 class TestCheckForUpdate:
     def test_network_failure_returns_payload_with_error(self, tmp_path, monkeypatch):
-        from app import server
-
-        monkeypatch.setattr(server, "UPDATE_CACHE", tmp_path / "no-cache.json")
+        monkeypatch.setattr(updates, "UPDATE_CACHE", tmp_path / "no-cache.json")
 
         def fail(*_args, **_kwargs):
             raise OSError("no network")
 
-        with patch("app.server.urllib.request.urlopen", side_effect=fail):
+        with patch("app.updates.urllib.request.urlopen", side_effect=fail):
             result = check_for_update(force=True)
 
         assert result["current"] == VERSION
@@ -81,14 +80,12 @@ class TestCheckForUpdate:
         assert "error" in result
 
     def test_cache_round_trip(self, tmp_path, monkeypatch):
-        from app import server
-
-        monkeypatch.setattr(server, "UPDATE_CACHE", tmp_path / "cache.json")
+        monkeypatch.setattr(updates, "UPDATE_CACHE", tmp_path / "cache.json")
         # First, force a network call that will fail; that still writes a cache.
-        with patch("app.server.urllib.request.urlopen", side_effect=OSError("boom")):
+        with patch("app.updates.urllib.request.urlopen", side_effect=OSError("boom")):
             first = check_for_update(force=True)
         # Now call without force; we should read from cache, not re-hit network.
-        with patch("app.server.urllib.request.urlopen") as mocked:
+        with patch("app.updates.urllib.request.urlopen") as mocked:
             second = check_for_update(force=False)
             mocked.assert_not_called()
 

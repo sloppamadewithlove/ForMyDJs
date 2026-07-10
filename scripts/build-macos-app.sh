@@ -140,13 +140,11 @@ cat > "$LAUNCHER_M" <<'M'
 
 - (void)startServer {
     NSString *resourcePath = [[NSBundle mainBundle] resourcePath];
-    NSString *appPath = [resourcePath stringByAppendingPathComponent:@"app"];
-    NSString *serverPath = [appPath stringByAppendingPathComponent:@"server.py"];
 
     self.serverTask = [[NSTask alloc] init];
     self.serverTask.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
-    self.serverTask.arguments = @[serverPath];
-    self.serverTask.currentDirectoryURL = [NSURL fileURLWithPath:appPath];
+    self.serverTask.arguments = @[@"-m", @"app.server"];
+    self.serverTask.currentDirectoryURL = [NSURL fileURLWithPath:resourcePath];
 
     NSMutableDictionary *environment = [[[NSProcessInfo processInfo] environment] mutableCopy];
     environment[@"FORMYDJ_NO_BROWSER"] = @"1";
