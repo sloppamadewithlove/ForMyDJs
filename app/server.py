@@ -2,18 +2,13 @@
 """Local HTTP composition root and compatibility facade."""
 
 import cgi
-import gzip
 import json
 import os
 import shutil
 import subprocess
-import tempfile
 import threading
-import time
 import uuid
 import webbrowser
-from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -30,13 +25,26 @@ from app.audio_analysis import (
     goertzel,
 )
 from app.config import (
-    ACTIVE_METADATA,
     CACHE_DIR,
     DEFAULT_OUTPUT,
-    MAX_ACTIVE_JOBS,
     STATIC,
     VERSION,
     configured_default_output,
+)
+from app.jobs import (
+    add_warning,
+    append_metadata,
+    create_job,
+    enqueue,
+    executor,
+    get_job,
+    jobs,
+    jobs_lock,
+    metadata_lock,
+    process_job,
+    public_jobs,
+    run_sync,
+    update_job,
 )
 from app.media import (
     LOSSLESS_CODECS,
@@ -63,137 +71,6 @@ from app.media import (
 )
 from app.tooling import FFMPEG, FFPROBE, GZIP, YTDLP, run
 from app.updates import _parse_version, check_for_update, version_is_newer
-
-
-jobs_lock = threading.Lock()
-jobs = {}
-executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
-
-
-def update_job(job_id, **changes):
-    with jobs_lock:
-        jobs[job_id].update(changes)
-        jobs[job_id]["updated_at"] = time.time()
-
-
-def public_jobs():
-    with jobs_lock:
-        return sorted(jobs.values(), key=lambda item: item["created_at"], reverse=True)
-
-
-def append_metadata(report):
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    with ACTIVE_METADATA.open("a") as handle:
-        handle.write(json.dumps(report, sort_keys=True) + "\n")
-    with ACTIVE_METADATA.open() as handle:
-        lines = sum(1 for _ in handle)
-    if lines >= 50:
-        archive = CACHE_DIR / f"metadata-{int(time.time())}.jsonl"
-        ACTIVE_METADATA.rename(archive)
-        with archive.open("rb") as source, gzip.open(f"{archive}.gz", "wb") as dest:
-            shutil.copyfileobj(source, dest)
-        archive.unlink(missing_ok=True)
-
-
-def process_job(job_id):
-    with jobs_lock:
-        job = jobs[job_id]
-        input_kind = job["input_kind"]
-        input_value = job["input_value"]
-        output_format = job["format"]
-        output_dir = Path(job["output_dir"]).expanduser()
-
-    workdir = Path(tempfile.mkdtemp(prefix=f"formydj-{job_id}-"))
-    try:
-        update_job(job_id, status="downloading", progress="Preparing source")
-        if input_kind == "url":
-            source_path, info_path, thumbnail_path = download_source(input_value, workdir)
-            source_url = input_value
-        else:
-            source_path = Path(input_value)
-            info_path = None
-            thumbnail_path = None
-            source_url = None
-
-        update_job(job_id, status="analyzing", progress="Reading metadata")
-        metadata = metadata_from_info(info_path, source_path, source_url)
-        update_job(
-            job_id,
-            title=metadata.get("title"),
-            artist=metadata.get("artist") or metadata.get("uploader"),
-            genre=metadata.get("genre"),
-            duration_seconds=metadata.get("duration"),
-            cover_url=metadata.get("thumbnail"),
-            warnings=warnings_for(metadata, output_format),
-        )
-
-        key = None
-        try:
-            key = estimate_key(source_path, workdir)
-        except Exception as exc:
-            update_job(job_id, warnings=jobs[job_id].get("warnings", []) + [f"Key estimate failed: {exc}"])
-        update_job(job_id, estimated_key=key)  # surface key as soon as it's known
-
-        bpm = None
-        waveform = []
-        try:
-            bpm, waveform = analyze_audio(source_path, workdir)
-        except Exception as exc:
-            update_job(job_id, warnings=jobs[job_id].get("warnings", []) + [f"Audio analysis failed: {exc}"])
-        update_job(job_id, estimated_bpm=bpm, waveform=waveform)  # surface BPM + waveform live
-
-        update_job(job_id, status="converting", progress=f"Writing {output_format.upper()}")
-        if output_format == "original":
-            output_path = copy_original(source_path, metadata, output_dir, thumbnail_path=thumbnail_path)
-        elif can_passthrough(source_path, output_format):
-            output_path = copy_original(
-                source_path,
-                metadata,
-                output_dir,
-                thumbnail_path=thumbnail_path,
-                suffix_override=output_format,
-            )
-        else:
-            output_path = convert_audio(source_path, metadata, output_dir, output_format, thumbnail_path=thumbnail_path)
-        report = {
-            "id": job_id,
-            "created_at": job["created_at"],
-            "input_kind": input_kind,
-            "input_value": input_value,
-            "output_path": str(output_path),
-            "output_format": output_format,
-            "metadata": metadata,
-            "estimated_key": key,
-            "estimated_bpm": bpm,
-            "waveform": waveform,
-            "warnings": jobs[job_id].get("warnings", []),
-        }
-        append_metadata(report)
-        update_job(job_id, status="finished", progress="Done", output_path=str(output_path), report=report)
-    except Exception as exc:
-        update_job(job_id, status="failed", progress="Failed", error=str(exc))
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-
-
-def enqueue(input_kind, input_value, output_format, output_dir):
-    job_id = uuid.uuid4().hex
-    with jobs_lock:
-        jobs[job_id] = {
-            "id": job_id,
-            "created_at": time.time(),
-            "created_at_display": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "updated_at": time.time(),
-            "input_kind": input_kind,
-            "input_value": input_value,
-            "format": output_format,
-            "output_dir": output_dir,
-            "status": "queued",
-            "progress": "Waiting",
-            "warnings": [],
-        }
-    executor.submit(process_job, job_id)
-    return jobs[job_id]
 
 
 def choose_output_folder(current_path):

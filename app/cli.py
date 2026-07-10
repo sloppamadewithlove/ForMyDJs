@@ -18,12 +18,11 @@ a plain CLI. Subcommands mirror the GUI affordances:
 import argparse
 import json
 import sys
-import time
-import uuid
-from datetime import datetime
 from pathlib import Path
 
-from app import server
+from app import jobs as job_service
+from app import media, server, updates
+from app.config import VERSION
 
 
 VALID_FORMATS = {"mp3", "wav", "aiff"}
@@ -36,7 +35,7 @@ def _autopick_url(url: str) -> str:
     lossless container without confirmation that the source is lossless).
     """
     try:
-        probe = server.probe_url(url)
+        probe = media.probe_url(url)
     except Exception:
         return "mp3"
     codec = (probe.get("codec") or "").lower()
@@ -74,30 +73,8 @@ def _resolve_format(requested: str, *, kind: str, value) -> str:
 
 
 def _run_job_sync(input_kind: str, input_value: str, output_format: str, output_dir: Path) -> dict:
-    """Submit a job and execute process_job synchronously in-thread.
-
-    The desktop server enqueues onto a ThreadPoolExecutor for concurrency;
-    the CLI just inlines the work so stdout reflects real-time progress.
-    """
-    job_id = uuid.uuid4().hex
-    output_dir.mkdir(parents=True, exist_ok=True)
-    with server.jobs_lock:
-        server.jobs[job_id] = {
-            "id": job_id,
-            "created_at": time.time(),
-            "created_at_display": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "updated_at": time.time(),
-            "input_kind": input_kind,
-            "input_value": input_value,
-            "format": output_format,
-            "output_dir": str(output_dir),
-            "status": "queued",
-            "progress": "Waiting",
-            "warnings": [],
-        }
-    server.process_job(job_id)
-    with server.jobs_lock:
-        return dict(server.jobs[job_id])
+    """Run the shared job lifecycle in the current CLI thread."""
+    return job_service.run_sync(input_kind, input_value, output_format, output_dir)
 
 
 def _print_result(job: dict, *, json_output: bool) -> int:
@@ -134,7 +111,7 @@ def _cmd_file(args: argparse.Namespace) -> int:
 
 def _cmd_probe(args: argparse.Namespace) -> int:
     try:
-        result = server.probe_url(args.url)
+        result = media.probe_url(args.url)
     except Exception as exc:
         print(f"Probe failed: {exc}", file=sys.stderr)
         return 1
@@ -161,12 +138,12 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 
 def _cmd_version(_args: argparse.Namespace) -> int:
-    print(server.VERSION)
+    print(VERSION)
     return 0
 
 
 def _cmd_check_update(args: argparse.Namespace) -> int:
-    payload = server.check_for_update(force=args.force)
+    payload = updates.check_for_update(force=args.force)
     if args.json:
         print(json.dumps(payload, indent=2, default=str))
         return 0
@@ -191,7 +168,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="formydj",
         description="Local audio downloader/converter for DJs. Source-matching, bit-exact passthrough.",
     )
-    parser.add_argument("--version", action="version", version=f"formydj {server.VERSION}")
+    parser.add_argument("--version", action="version", version=f"formydj {VERSION}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_url = sub.add_parser("url", help="Download and convert a SoundCloud/YouTube link")

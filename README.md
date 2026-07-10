@@ -401,7 +401,8 @@ app/
   updates.py         GitHub release checks and cache
   audio_analysis.py  Key, BPM, waveform, and decode pipeline
   media.py           Source probing, metadata, passthrough, and conversion
-  server.py          Job orchestration and local HTTP composition root
+  jobs.py            Shared CLI/HTTP job lifecycle and report persistence
+  server.py          Local HTTP composition root and compatibility facade
   cli.py             `formydj` CLI entry point
   static/            Browser UI used by both browser mode and the macOS wrapper
 scripts/

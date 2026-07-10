@@ -46,31 +46,31 @@ class TestAutopickFile:
 
 class TestAutopickUrl:
     def test_mp3_codec_picks_mp3(self):
-        with patch("app.cli.server.probe_url", return_value={"codec": "mp3"}):
+        with patch("app.cli.media.probe_url", return_value={"codec": "mp3"}):
             assert _autopick_url("https://example.com/x") == "mp3"
 
     def test_pcm_le_picks_wav(self):
-        with patch("app.cli.server.probe_url", return_value={"codec": "pcm_s16le"}):
+        with patch("app.cli.media.probe_url", return_value={"codec": "pcm_s16le"}):
             assert _autopick_url("https://example.com/x") == "wav"
 
     def test_pcm_be_picks_aiff(self):
-        with patch("app.cli.server.probe_url", return_value={"codec": "pcm_s24be"}):
+        with patch("app.cli.media.probe_url", return_value={"codec": "pcm_s24be"}):
             assert _autopick_url("https://example.com/x") == "aiff"
 
     def test_flac_picks_aiff(self):
-        with patch("app.cli.server.probe_url", return_value={"codec": "flac"}):
+        with patch("app.cli.media.probe_url", return_value={"codec": "flac"}):
             assert _autopick_url("https://example.com/x") == "aiff"
 
     def test_opus_picks_mp3(self):
-        with patch("app.cli.server.probe_url", return_value={"codec": "opus"}):
+        with patch("app.cli.media.probe_url", return_value={"codec": "opus"}):
             assert _autopick_url("https://example.com/x") == "mp3"
 
     def test_probe_failure_defaults_to_mp3(self):
-        with patch("app.cli.server.probe_url", side_effect=RuntimeError("offline")):
+        with patch("app.cli.media.probe_url", side_effect=RuntimeError("offline")):
             assert _autopick_url("https://example.com/x") == "mp3"
 
     def test_missing_codec_defaults_to_mp3(self):
-        with patch("app.cli.server.probe_url", return_value={}):
+        with patch("app.cli.media.probe_url", return_value={}):
             assert _autopick_url("https://example.com/x") == "mp3"
 
 
