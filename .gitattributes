@@ -1,0 +1,4 @@
+# Keep the public Audio-DLSS research folder readable on GitHub
+# without adding it to GitHub's "Code -> Download ZIP" archives.
+research/ export-ignore
+.gitattributes export-ignore
