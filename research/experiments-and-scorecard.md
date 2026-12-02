@@ -4,6 +4,10 @@ We didn't guess whether Audio-DLSS worked — we ran **hundreds of measurements*
 
 Every score below was measured on real full-length electronic / house / progressive DJ tracks (including held-out test tracks that we never tuned parameters on, so we couldn't "cheat the test").
 
+<p align="center">
+  <img src="audio-dlss-v4-benchmark.png" alt="Audio-DLSS v4 10-Dimension Benchmark vs Studio Master AIFF" width="760" />
+</p>
+
 ---
 
 ## How We Graded Every Track (The 10 Musical Dimensions)

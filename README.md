@@ -1,15 +1,67 @@
+<div align="center">
+
+<img src="assets/app-icon-source.png" alt="ForMyDJ Icon" width="84" />
+
 # ForMyDJ
 
-ForMyDJ is a local, cross-platform DJ audio tool that turns authorized music links (SoundCloud, YouTube) and local files into clean, club-ready **24-bit WAV, 24-bit AIFF, or 320 kbps MP3** tracks — with **Audio-DLSS** restoration **auto-enabled** for lossy-to-WAV/AIFF conversions.
+### Audio-DLSS for DJs — Turn MP3, SoundCloud & YouTube Tracks into Club-Ready 24-Bit WAV & AIFF
 
-> **Curious how Audio-DLSS works?** Read the plain-English, kid-friendly breakdown of our research, lab tests, and **97.6%+** accuracy results right here on GitHub in **[`research/`](research/README.md)**. *(Hosted to read online — automatically excluded from app downloads, Python packages, and GitHub ZIP downloads so your install stays tiny!)*
+[![Latest Release](https://img.shields.io/github/v/release/sloppamadewithlove/ForMyDJs?label=Download&color=10b981&style=flat-square)](https://github.com/sloppamadewithlove/ForMyDJs/releases/latest)
+[![Accuracy](https://img.shields.io/badge/Studio_Master_Match-97.6%25%2B-0ea5e9?style=flat-square)](research/experiments-and-scorecard.md)
+[![App Size](https://img.shields.io/badge/macOS_App_Zip-~1.7_MB-6366f1?style=flat-square)](https://github.com/sloppamadewithlove/ForMyDJs/releases/latest)
+[![Platforms](https://img.shields.io/badge/OS-macOS_%7C_Windows_%7C_Linux-334155?style=flat-square)](#download-formydj-small--easy)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
+
+[**Download Latest Release**](https://github.com/sloppamadewithlove/ForMyDJs/releases/latest) · [**How It Works**](#how-audio-dlss-works-in-30-seconds) · [**Read the Plain-English Research**](research/README.md) · [**Quick Install**](#download-formydj-small--easy)
+
+</div>
+
+---
+
+## What Is ForMyDJ? (For Total Newcomers)
+
+If you drop an MP3 or a SoundCloud/YouTube rip into a normal converter (`MP3 → WAV`), it **does not improve the sound** — it just puts the same compressed, clipped audio inside a bigger file (and often breaks Pioneer CDJs with `Error E-8305`).
+
+**ForMyDJ fixes that with Audio-DLSS** — inspired by how NVIDIA DLSS turns a lower-resolution video game frame into sharp 4K without inventing fake objects:
+
+| What Compressed Audio Breaks | What ForMyDJ Audio-DLSS Fixes Automatically |
+|---|---|
+| **Chops off high frequencies** (dull hi-hats & cymbals above ~14–16 kHz) | **Deterministically rebuilds missing highs** up to `20.5 kHz` using surviving musical overtones — zero random AI hallucinations |
+| **Clips loud kicks & drops** (`+1` to `+3 dBTP` distortion spikes) | **Rescues peaks in 32-bit float** and sets a clean, loud **`-0.3 dBTP`** club ceiling with zero clipping |
+| **Leaks hiss & squashes stereo** (YouTube Opus quiet-gap noise & mono collapse above `15.2 kHz`) | **Anti-bleed shield + stereo width repair** keeps silence silent (`96.6%` bleed-free) and cymbals wide yet club-mono safe |
+| **Breaks Pioneer CDJ USBs** (standard FFmpeg 24-bit WAV triggers `E-8305`) | **Exports canonical `0x0001` 24-bit WAV & `FORM/AIFF`** with ID3 tags, key/BPM analysis, and album artwork |
+
+> **Verified against real store-bought studio AIFF masters:** **97.59%** on SoundCloud (`160k` AAC) and **97.69%** on YouTube (`Opus 251`) across 10 musical dimensions.
+>
+> **Want the full story?** Read our plain-English, kid-friendly breakdown in **[`research/`](research/README.md)** *(read online on GitHub — automatically excluded from every app & ZIP download so your computer stays clean!)*.
+
+<p align="center">
+  <img src="research/audio-dlss-v4-benchmark.png" alt="ForMyDJs Audio-DLSS v4 Benchmark vs Studio Master AIFF" width="760" />
+</p>
+
+## How Audio-DLSS Works (In 30 Seconds)
+
+```mermaid
+flowchart LR
+    A["Drop an MP3 or Paste<br/>SoundCloud / YouTube Link"] --> B["1. Unclipped 32-Bit<br/>Float Decode"]
+    B --> C["2. Cutoff Detective<br/>(Spots Fake 320k & YouTube DRC)"]
+    C --> D["3. Deterministic Audio-DLSS<br/>(Rebuilds Highs + Fixes Stereo)"]
+    D --> E["4. Passband Lock &<br/>Anti-Bleed Shield"]
+    E --> F["Club-Ready 24-Bit WAV / AIFF<br/>(CDJ-Safe + Cover Art)"]
+```
+
+- **Your original track stays 100% locked** below the compression cutoff — kicks, bass, vocals, and synths are never altered or randomized.
+- **Already clean file?** Intact `20 kHz` masters and matching formats automatically bypass AI so nothing unnecessary ever touches your audio.
+- **100% local & private:** Everything runs on your own machine — no accounts, no cloud uploads, no ads, and no DRM bypass.
+
+---
 
 ## Download ForMyDJ (Small & Easy)
 
 | What you download | Size | Notes |
 |---|---|---|
 | **macOS App (`ForMyDJ-macOS-*.zip`)** | **~1.7 MB** | Double-click desktop app (`ForMyDJ.app`); Audio-DLSS is auto-enabled |
-| **Python Package (`formydj`)** | **~60 KB** | Cross-platform CLI + local web UI for macOS, Windows, and Linux |
+| **Python Package (`formydj`)** | **~74 KB** | Cross-platform CLI + local web UI for macOS, Windows, and Linux |
 | **Audio-DLSS Neural Model (`Apollo`)** | **63 MB** | Downloaded *once* on demand (SHA-256 verified) only when restoring compressed audio |
 | **`research/` folder** | **0 B downloaded** | Read on GitHub only — excluded from every release & ZIP archive |
 
@@ -116,8 +168,8 @@ downloads, caches, logs, and temporary conversion output. A Gitleaks security
 workflow also scans pushes and pull requests for committed secrets.
 
 If a secret is ever committed, revoke or rotate it immediately; deleting it in a
-later commit does not remove it from git history. See [SECURITY.md](SECURITY.md)
-for the full checklist.
+later commit does not remove it from git history. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for contributor security rules.
 
 ## Why ForMyDJ Needs These Pieces
 
