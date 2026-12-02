@@ -38,7 +38,7 @@ Frontend changes (HTML/CSS/JS) are verified via the manual smoke test in Task 11
 - [ ] **Step 1: Verify working branch and clean state**
 
 ```bash
-cd /Users/slava/Downloads/vibework/ForMyDJ
+cd /path/to/ForMyDJs
 git status
 git branch --show-current
 ```

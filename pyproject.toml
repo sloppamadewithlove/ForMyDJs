@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.9,<3.13"
 license = { file = "LICENSE" }
 authors = [
-  { name = "Vyacheslav Porollo" }
+  { name = "sloppamadewithlove" }
 ]
 keywords = ["dj", "audio", "audio-dlss", "soundcloud", "youtube", "yt-dlp", "ffmpeg", "wav", "aiff", "mp3"]
 classifiers = [
