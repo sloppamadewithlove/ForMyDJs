@@ -301,14 +301,24 @@ int main(int argc, const char * argv[]) {
 
 M
 
-if ! /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ" 2>/dev/null; then
-  FALLBACK_SDK="/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk"
-  if [ -d "$FALLBACK_SDK" ]; then
-    /usr/bin/clang -isysroot "$FALLBACK_SDK" -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
-  else
-    /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
+# Build a Universal Binary (Apple Silicon arm64 + Intel x86_64) when supported so all Mac DJs can run the app.
+if ! /usr/bin/clang -arch arm64 -arch x86_64 -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ" 2>/dev/null; then
+  if ! /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ" 2>/dev/null; then
+    FALLBACK_SDK="/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk"
+    if [ -d "$FALLBACK_SDK" ]; then
+      /usr/bin/clang -isysroot "$FALLBACK_SDK" -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
+    else
+      /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
+    fi
   fi
 fi
 rm -f "$LAUNCHER_C" "$LAUNCHER_M"
+
+# Ad-hoc sign the full .app bundle (including Resources + Info.plist) so macOS Gatekeeper / AMFI
+# validates bundle integrity cleanly instead of failing with a binary-only linker signature.
+if command -v codesign >/dev/null 2>&1; then
+  codesign --force --deep --sign - "$APP"
+  codesign --verify --deep --strict "$APP"
+fi
 
 echo "Built $APP"

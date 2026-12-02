@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "formydj"
-version = "0.3.0"
+version = "0.3.1"
 description = "Local audio downloader/converter for DJs with auto-enabled Audio-DLSS 24-bit WAV/AIFF restoration. Cross-platform CLI + macOS app."
 readme = "README.md"
 requires-python = ">=3.9,<3.13"

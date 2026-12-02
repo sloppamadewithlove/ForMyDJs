@@ -426,10 +426,12 @@ class TestRestorationPipelineAndEdgeCases:
         assert (tmp_path / "apollo_music.bin").exists()
 
     def test_cli_setup_reports_audio_dlss_ready(self, capsys):
+        from app.config import VERSION
+
         rc = cli.main(["setup", "--json"])
         assert rc == 0
         payload = json.loads(capsys.readouterr().out)
-        assert payload["version"] == "0.3.0"
+        assert payload["version"] == VERSION
         assert payload["audio_dlss_ready"] is True
         assert payload["audio_dlss_python"]
 

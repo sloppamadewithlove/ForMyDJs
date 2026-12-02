@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 GITHUB_REPO = "sloppamadewithlove/ForMyDJs"
 
 APP_DIR = Path(__file__).resolve().parent

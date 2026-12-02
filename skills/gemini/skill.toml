@@ -5,7 +5,7 @@
 
 [skill]
 name = "formydj"
-version = "0.3.0"
+version = "0.3.1"
 description = """
 Local audio downloader/converter for DJs with auto-enabled Audio-DLSS 24-bit
 WAV/AIFF restoration. Wraps yt-dlp + ffmpeg with smart source-matching and
