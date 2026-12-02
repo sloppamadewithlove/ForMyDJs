@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 from app import http_api, jobs as job_service
-from app import media, updates
+from app import media, restoration, tooling, updates
 from app.config import VERSION
 
 
@@ -72,9 +72,9 @@ def _resolve_format(requested: str, *, kind: str, value) -> str:
     return fmt
 
 
-def _run_job_sync(input_kind: str, input_value: str, output_format: str, output_dir: Path) -> dict:
+def _run_job_sync(input_kind: str, input_value: str, output_format: str, output_dir: Path, restore=None, engine="auto") -> dict:
     """Run the shared job lifecycle in the current CLI thread."""
-    return job_service.run_sync(input_kind, input_value, output_format, output_dir)
+    return job_service.run_sync(input_kind, input_value, output_format, output_dir, restore=restore, engine=engine)
 
 
 def _print_result(job: dict, *, json_output: bool) -> int:
@@ -83,6 +83,13 @@ def _print_result(job: dict, *, json_output: bool) -> int:
     if job.get("status") == "finished":
         if not json_output:
             print(f"Saved: {job.get('output_path')}")
+            rest = job.get("restoration")
+            if isinstance(rest, dict) and rest.get("riff_format_tag"):
+                fmt_lbl = str(rest.get("output_format") or job.get("format") or "wav").upper()
+                print(
+                    f"  24-bit {fmt_lbl} ({rest.get('riff_format_tag')}): mode={rest.get('mode')} "
+                    f"cutoff={rest.get('cutoff_hz')}Hz peak={rest.get('final_true_peak_dbtp')}dBTP"
+                )
             for warning in job.get("warnings", []) or []:
                 print(f"  ! {warning}")
         return 0
@@ -94,7 +101,16 @@ def _print_result(job: dict, *, json_output: bool) -> int:
 def _cmd_url(args: argparse.Namespace) -> int:
     output_dir = Path(args.output).expanduser() if args.output else Path.cwd()
     output_format = _resolve_format(args.format, kind="url", value=args.url)
-    job = _run_job_sync("url", args.url, output_format, output_dir)
+    if getattr(args, "restore", None) is True and args.format == "auto":
+        output_format = "wav"
+    job = _run_job_sync(
+        "url",
+        args.url,
+        output_format,
+        output_dir,
+        restore=getattr(args, "restore", None),
+        engine=getattr(args, "engine", "auto"),
+    )
     return _print_result(job, json_output=args.json)
 
 
@@ -105,7 +121,16 @@ def _cmd_file(args: argparse.Namespace) -> int:
         return 1
     output_dir = Path(args.output).expanduser() if args.output else Path.cwd()
     output_format = _resolve_format(args.format, kind="file", value=source)
-    job = _run_job_sync("file", str(source), output_format, output_dir)
+    if getattr(args, "restore", None) is True and args.format == "auto":
+        output_format = "wav"
+    job = _run_job_sync(
+        "file",
+        str(source),
+        output_format,
+        output_dir,
+        restore=getattr(args, "restore", None),
+        engine=getattr(args, "engine", "auto"),
+    )
     return _print_result(job, json_output=args.json)
 
 
@@ -163,6 +188,52 @@ def _cmd_check_update(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_setup(args: argparse.Namespace) -> int:
+    """Verify ffmpeg/yt-dlp, ensure Audio-DLSS runtime is ready, and clean unused legacy models."""
+    removed = restoration.cleanup_unused_models()
+    has_scipy, has_torch = restoration._has_local_dsp_and_torch()
+    runtime_py = sys.executable if (has_scipy and has_torch) else restoration._discover_restore_python()
+    if not runtime_py:
+        runtime_py = restoration.bootstrap_restore_venv(force=True)
+
+    weight_path = None
+    weight_error = None
+    if runtime_py and getattr(args, "download_model", False):
+        try:
+            weight_path = str(restoration.ensure_apollo_weights())
+        except Exception as exc:
+            weight_error = str(exc)
+
+    payload = {
+        "version": VERSION,
+        "ffmpeg": tooling.FFMPEG,
+        "yt_dlp": tooling.YTDLP,
+        "audio_dlss_ready": bool(runtime_py),
+        "audio_dlss_python": runtime_py or None,
+        "removed_legacy_models": removed,
+        "apollo_weights": weight_path or (str(restoration.APOLLO_WEIGHTS) if restoration.APOLLO_WEIGHTS.exists() else None),
+        "weight_error": weight_error,
+    }
+    if args.json:
+        print(json.dumps(payload, indent=2))
+        return 0 if runtime_py and not weight_error else 1
+
+    print(f"ForMyDJ v{VERSION}")
+    print(f"  ffmpeg:     {tooling.FFMPEG}")
+    print(f"  yt-dlp:     {tooling.YTDLP}")
+    print(f"  Audio-DLSS: {'ready (' + runtime_py + ')' if runtime_py else 'missing (install numpy, scipy, torch)'}")
+    if removed:
+        print(f"  Cleaned up {len(removed)} unused legacy model file(s).")
+    if payload["apollo_weights"]:
+        print(f"  Apollo:     {payload['apollo_weights']}")
+    else:
+        print("  Apollo:     downloads automatically (63 MB) on first WAV/AIFF restoration")
+    if weight_error:
+        print(f"  Model download failed: {weight_error}", file=sys.stderr)
+        return 1
+    return 0 if runtime_py else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="formydj",
@@ -175,6 +246,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_url.add_argument("url", help="Source URL")
     p_url.add_argument("--format", default="auto", help="auto (match source) | mp3 | wav | aiff")
     p_url.add_argument("--output", default=None, help="Output directory (default: current working directory)")
+    p_url.add_argument("--restore", dest="restore", action="store_true", default=None, help="Restore lossy audio to 24-bit WAV/AIFF")
+    p_url.add_argument("--no-restore", dest="restore", action="store_false", help="Use plain 16-bit WAV/AIFF conversion")
+    p_url.add_argument("--engine", choices=["auto", "apollo", "mpascnet"], default="auto", help="Neural restoration engine (default: auto)")
     p_url.add_argument("--json", action="store_true", help="Emit JSON result")
     p_url.set_defaults(func=_cmd_url)
 
@@ -182,6 +256,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_file.add_argument("path", help="Path to source audio file")
     p_file.add_argument("--format", default="auto", help="auto (match source) | mp3 | wav | aiff")
     p_file.add_argument("--output", default=None, help="Output directory (default: current working directory)")
+    p_file.add_argument("--restore", dest="restore", action="store_true", default=None, help="Restore lossy audio to 24-bit WAV/AIFF")
+    p_file.add_argument("--no-restore", dest="restore", action="store_false", help="Use plain 16-bit WAV/AIFF conversion")
+    p_file.add_argument("--engine", choices=["auto", "apollo", "mpascnet"], default="auto", help="Neural restoration engine (default: auto)")
     p_file.add_argument("--json", action="store_true", help="Emit JSON result")
     p_file.set_defaults(func=_cmd_file)
 
@@ -202,6 +279,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_upd.add_argument("--force", action="store_true", help="Skip the 6-hour cache")
     p_upd.add_argument("--json", action="store_true", help="Emit JSON result")
     p_upd.set_defaults(func=_cmd_check_update)
+
+    p_setup = sub.add_parser("setup", help="Verify tools, ensure Audio-DLSS runtime is ready, and clean old caches")
+    p_setup.add_argument("--download-model", action="store_true", help="Pre-download the 63 MB Apollo model now")
+    p_setup.add_argument("--json", action="store_true", help="Emit JSON result")
+    p_setup.set_defaults(func=_cmd_setup)
 
     return parser
 

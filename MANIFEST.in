@@ -1,0 +1,14 @@
+include LICENSE README.md THIRD_PARTY_NOTICES.md pyproject.toml
+recursive-include app *.py *.html *.css *.js
+recursive-include tests *.py
+prune research
+prune docs
+prune assets
+prune scripts
+prune skills
+prune Sources
+prune dist
+prune .github
+prune .claude
+prune .gitnexus
+global-exclude __pycache__ *.py[co] .DS_Store

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release (e.g. v0.2.0)"
+        description: "Tag to release (e.g. v0.3.0)"
         required: true
 
 jobs:
@@ -131,7 +131,9 @@ jobs:
             echo "::error::Refusing untrusted tag: $TAG"
             exit 1
           fi
+          VERSION="${TAG#v}"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Download macOS app artifact
         uses: actions/download-artifact@v4
@@ -157,66 +159,52 @@ jobs:
           files: |
             release-assets/*
           body: |
-            ## Install
+            ## What's New: Audio-DLSS 24-Bit WAV & AIFF Restoration (Auto-Enabled)
 
-            **Most people: download the macOS app**
+            ForMyDJ ships with our **6-stage Audio-DLSS engine** auto-enabled for lossy-to-WAV and lossy-to-AIFF exports — reaching **97.59%** accuracy on SoundCloud 160k AAC and **97.69%** on YouTube Opus against real store-bought studio masters, while exporting Pioneer CDJ-safe 24-bit `0x0001` WAV and `FORM/AIFF` (with embedded tags & cover art).
 
-            Download `ForMyDJ-macOS-*.zip` below, unzip it, move `ForMyDJ.app` to `/Applications`, then open it.
+            Read the plain-English Audio-DLSS research & scorecard online (excluded from downloads so the app stays small):
+            https://github.com/sloppamadewithlove/ForMyDJs/tree/main/research
 
-            Current public releases still need the two local media tools installed once:
+            ## Install (Tiny Download)
 
-            1. Install Homebrew if your Mac does not have it yet:
+            **macOS Desktop App (~1.7 MB download):**
 
-            ```bash
-            /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-            ```
-
-            2. Install the two media tools ForMyDJ uses:
+            1. Download `ForMyDJ-macOS-${{ steps.tag.outputs.version }}.zip` below, unzip it, and move `ForMyDJ.app` to `/Applications`.
+            2. Install the two local media tools once:
 
             ```bash
             brew install ffmpeg yt-dlp
             ```
 
-            On first launch, right-click the app and choose Open to bypass the unidentified-developer prompt.
+            3. On first launch, right-click `ForMyDJ.app` and choose **Open**.
 
-            **Why these downloads exist:**
-            - `ForMyDJ.app` is the app window, queue, format choices, filenames, metadata cleanup, and DJ-specific warnings.
-            - `yt-dlp` gets authorized audio streams and metadata from SoundCloud or YouTube.
-            - `ffmpeg` / `ffprobe` reads audio details and converts files to MP3, WAV, or AIFF.
-            - Docker is not required for normal Mac users.
+            Audio-DLSS is **auto-enabled**. On your first compressed WAV/AIFF restoration, ForMyDJ finds your local Python audio runtime (or sets up a small isolated runtime under `~/Library/Application Support/ForMyDJ/venv`) and downloads the verified **63 MB** `Apollo` model once on demand.
 
-            The product goal is to bundle the media tools inside the macOS app release so regular users only download ForMyDJ.
+            **Windows, Linux, and macOS CLI + Local Browser UI (~60 KB package):**
 
-            **Developers and source-code ZIP users:**
+            ```bash
+            # macOS
+            brew install ffmpeg yt-dlp
+            pip install -U "git+https://github.com/sloppamadewithlove/ForMyDJs.git@${{ steps.tag.outputs.tag }}"
 
-            GitHub's **Code -> Download ZIP** button downloads source code, not the ready-to-use app. Docker can run the source in an isolated environment:
+            # Windows (Scoop or winget)
+            scoop install ffmpeg yt-dlp
+            pip install -U "git+https://github.com/sloppamadewithlove/ForMyDJs.git@${{ steps.tag.outputs.tag }}"
+
+            # Linux (uses PyTorch's lean CPU wheels to keep disk size small)
+            sudo apt-get install ffmpeg && pip install yt-dlp
+            pip install -U --extra-index-url https://download.pytorch.org/whl/cpu "git+https://github.com/sloppamadewithlove/ForMyDJs.git@${{ steps.tag.outputs.tag }}"
+            ```
+
+            Then run `formydj setup` to verify your environment and `formydj serve` to open the local UI at `http://127.0.0.1:8765`.
+
+            **Docker (optional isolated source environment):**
 
             ```bash
             docker compose up --build
             ```
 
-            Then open `http://127.0.0.1:8765`. Docker installs Python, `ffmpeg`, `ffprobe`, and `yt-dlp` inside the container and writes finished tracks to `./downloads`.
-
-            **Cross-platform CLI:**
-
-            ```bash
-            pip install -U "git+https://github.com/sloppamadewithlove/ForMyDJs.git@${{ steps.tag.outputs.tag }}"
-            ```
-
-            CLI installs still require the system media tools:
-            - macOS: `brew install ffmpeg yt-dlp`
-            - Linux: install `ffmpeg` with your package manager and install `yt-dlp`
-            - Windows: install `ffmpeg` and `yt-dlp` with Scoop, winget, or another package manager
-
-            There is no Windows `.exe` or Linux desktop package in this release. Windows and Linux users should use the CLI/source install path until those desktop packages exist.
-
-            Or update an existing install:
-
-            ```bash
-            formydj check-update
-            pip install -U "git+https://github.com/sloppamadewithlove/ForMyDJs.git"
-            ```
-
             ## Notes
             - This project is for music you are authorized to access. It does not bypass DRM, paywalls, private accounts, or platform restrictions.
-            - The app no longer auto-creates a `ForMyDJ` folder. You pick the output folder.
+            - The app never auto-creates a `ForMyDJ` folder — you choose where finished files land.

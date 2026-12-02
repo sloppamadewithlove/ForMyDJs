@@ -1,6 +1,8 @@
 .DS_Store
 DerivedData/
 .build/
+build/
+*.egg-info/
 dist/
 tmp/
 downloads/
@@ -10,7 +12,10 @@ downloads/
 __pycache__/
 .pycache/
 *.pyc
+.pytest_cache/
 .superpowers/
+.gitnexus/
+.claude/
 
 # Local secrets and machine-specific credentials
 .env

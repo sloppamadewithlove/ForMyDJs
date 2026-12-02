@@ -22,6 +22,7 @@ from app.media import (
     metadata_from_info,
     warnings_for,
 )
+from app.restoration import restore_to_pcm24
 
 
 jobs_lock = threading.Lock()
@@ -30,7 +31,7 @@ jobs = {}
 executor = ThreadPoolExecutor(max_workers=MAX_ACTIVE_JOBS)
 
 
-def create_job(input_kind, input_value, output_format, output_dir):
+def create_job(input_kind, input_value, output_format, output_dir, restore=None, engine="auto"):
     """Register a queued job and return a detached public snapshot."""
     job_id = uuid.uuid4().hex
     now = time.time()
@@ -43,6 +44,8 @@ def create_job(input_kind, input_value, output_format, output_dir):
         "input_value": input_value,
         "format": output_format,
         "output_dir": str(output_dir),
+        "restore": restore,
+        "engine": engine,
         "status": "queued",
         "progress": "Waiting",
         "warnings": [],
@@ -144,6 +147,7 @@ def process_job(job_id):
             add_warning(job_id, f"Audio analysis failed: {exc}")
         update_job(job_id, estimated_bpm=bpm, waveform=waveform)  # surface BPM + waveform live
 
+        restoration_stats = None
         update_job(job_id, status="converting", progress=f"Writing {output_format.upper()}")
         if output_format == "original":
             output_path = copy_original(source_path, metadata, output_dir, thumbnail_path=thumbnail_path)
@@ -155,6 +159,41 @@ def process_job(job_id):
                 thumbnail_path=thumbnail_path,
                 suffix_override=output_format,
             )
+        elif output_format in {"wav", "aiff"} and job.get("restore") is not False:
+            fmt_upper = output_format.upper()
+            update_job(job_id, status="converting", progress=f"Restoring 24-bit {fmt_upper}")
+            allow_neural = job.get("restore") is True or bool(metadata.get("is_lossy"))
+            output_path, restoration_stats = restore_to_pcm24(
+                source_path,
+                metadata,
+                output_dir,
+                workdir,
+                output_format=output_format,
+                thumbnail_path=thumbnail_path,
+                allow_neural=allow_neural,
+                engine=job.get("engine") or "auto",
+            )
+            if metadata.get("is_lossy") and restoration_stats:
+                tp = restoration_stats.get("final_true_peak_dbtp")
+                fc = restoration_stats.get("cutoff_hz")
+                mode_str = str(restoration_stats.get("mode") or "")
+                if mode_str.startswith("neural_") and fc:
+                    eng_lbl = "Apollo" if "apollo" in mode_str else "MPASCNet"
+                    note = f"Restored lossy source to 24-bit {fmt_upper} via {eng_lbl} ({tp} dBTP, high-band {fc / 1000.0:.1f} -> 20.5 kHz)"
+                elif fc:
+                    note = f"Unclipped lossy source to 24-bit {fmt_upper} ({tp} dBTP, intact {fc / 1000.0:.1f} kHz top preserved)"
+                else:
+                    note = f"Unclipped lossy source to 24-bit {fmt_upper} ({tp} dBTP)"
+                generic_warn = f"{fmt_upper} output is converted from a lossy source"
+                current_warnings = [
+                    note if w == generic_warn else w
+                    for w in get_job(job_id).get("warnings", [])
+                ]
+                if allow_neural and restoration_stats.get("missing_restore_extras") and restoration_stats.get("route_class") in {"class_a_full_ai_bwe", "stdlib_no_dsp"}:
+                    current_warnings.append("Run 'formydj setup' (or 'pip install numpy scipy torch') to enable Audio-DLSS neural restoration")
+                if restoration_stats.get("neural_error"):
+                    current_warnings.append(f"Neural high-band synthesis skipped ({restoration_stats['neural_error']})")
+                update_job(job_id, warnings=current_warnings)
         else:
             output_path = convert_audio(source_path, metadata, output_dir, output_format, thumbnail_path=thumbnail_path)
         report = {
@@ -168,27 +207,35 @@ def process_job(job_id):
             "estimated_key": key,
             "estimated_bpm": bpm,
             "waveform": waveform,
+            "restoration": restoration_stats,
             "warnings": get_job(job_id).get("warnings", []),
         }
         append_metadata(report)
-        update_job(job_id, status="finished", progress="Done", output_path=str(output_path), report=report)
+        update_job(
+            job_id,
+            status="finished",
+            progress="Done",
+            output_path=str(output_path),
+            restoration=restoration_stats,
+            report=report,
+        )
     except Exception as exc:
         update_job(job_id, status="failed", progress="Failed", error=str(exc))
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
 
-def enqueue(input_kind, input_value, output_format, output_dir):
+def enqueue(input_kind, input_value, output_format, output_dir, restore=None, engine="auto"):
     """Create a job and schedule it on the shared worker pool."""
-    job = create_job(input_kind, input_value, output_format, output_dir)
+    job = create_job(input_kind, input_value, output_format, output_dir, restore=restore, engine=engine)
     executor.submit(process_job, job["id"])
     return job
 
 
-def run_sync(input_kind, input_value, output_format, output_dir):
+def run_sync(input_kind, input_value, output_format, output_dir, restore=None, engine="auto"):
     """Create and complete a job in the current thread for CLI callers."""
     output_path = Path(output_dir).expanduser()
     output_path.mkdir(parents=True, exist_ok=True)
-    job = create_job(input_kind, input_value, output_format, output_path)
+    job = create_job(input_kind, input_value, output_format, output_path, restore=restore, engine=engine)
     process_job(job["id"])
     return get_job(job["id"])

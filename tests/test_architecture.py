@@ -8,6 +8,7 @@ LAYERS = {
     "tooling": 0,
     "audio_analysis": 1,
     "media": 1,
+    "restoration": 1,
     "updates": 1,
     "jobs": 2,
     "http_api": 3,

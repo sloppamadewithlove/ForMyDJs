@@ -6,7 +6,7 @@ import re
 import struct
 import subprocess
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from app.config import PROBE_TIMEOUT_SECONDS
 from app.tooling import FFMPEG, FFPROBE, YTDLP, run
@@ -227,12 +227,23 @@ def ffprobe(path):
     streams = data.get("streams", [])
     audio = next((stream for stream in streams if stream.get("codec_type") == "audio"), {})
     fmt = data.get("format", {})
+    raw_tags = {}
+    if isinstance(audio.get("tags"), dict):
+        raw_tags.update(audio["tags"])
+    if isinstance(fmt.get("tags"), dict):
+        raw_tags.update(fmt["tags"])
+    tags = {
+        str(k).strip().lower(): v.strip()
+        for k, v in raw_tags.items()
+        if isinstance(v, str) and v.strip()
+    }
     return {
         "duration": float(fmt["duration"]) if fmt.get("duration") else None,
         "codec": audio.get("codec_name"),
         "bitrate": int(audio.get("bit_rate") or fmt.get("bit_rate") or 0) or None,
         "channel_layout": audio.get("channel_layout"),
         "sample_rate": int(audio.get("sample_rate") or 0) or None,
+        "tags": tags,
     }
 
 
@@ -242,15 +253,24 @@ def metadata_from_info(info_path, audio_path, source_url=None):
         info = json.loads(Path(info_path).read_text())
 
     probe = ffprobe(audio_path)
+    tags = probe.get("tags") or {}
     filename_title, filename_artist = parse_title_artist(Path(audio_path).stem)
     codec = (probe.get("codec") or "").lower()
 
-    artist = info.get("artist") or info.get("creator") or info.get("uploader") or filename_artist
+    title = info.get("title") or tags.get("title") or filename_title
+    artist = (
+        info.get("artist")
+        or info.get("creator")
+        or tags.get("artist")
+        or tags.get("album_artist")
+        or info.get("uploader")
+        or filename_artist
+    )
     return {
-        "title": info.get("title") or filename_title,
+        "title": title,
         "artist": artist,
-        "album": info.get("album"),
-        "genre": info.get("genre"),
+        "album": info.get("album") or tags.get("album"),
+        "genre": info.get("genre") or tags.get("genre"),
         "mood": info.get("mood"),
         "uploader": info.get("uploader"),
         "upload_date": info.get("upload_date"),
@@ -282,6 +302,24 @@ def warnings_for(metadata, output_format):
     return warnings
 
 
+DEFAULT_FORMAT = "ba/best"
+NON_DRC_FILTER = "[format_id!*=?-drc][format_note!~=?'(?i)\\bDRC\\b']"
+YOUTUBE_FORMAT = f"ba{NON_DRC_FILTER}/best{NON_DRC_FILTER}/{DEFAULT_FORMAT}"
+
+
+def source_format(url: str) -> str:
+    """Keep yt-dlp quality sorting while excluding YouTube DRC ('Stable Volume') streams unless no clean stream exists."""
+    candidate = url if "://" in (url or "") or str(url or "").startswith("//") else f"//{url or ''}"
+    try:
+        host = (urlsplit(candidate).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return DEFAULT_FORMAT
+    for domain in ("youtube.com", "youtu.be", "youtube-nocookie.com"):
+        if host == domain or host.endswith("." + domain):
+            return YOUTUBE_FORMAT
+    return DEFAULT_FORMAT
+
+
 def download_source(url, workdir):
     output_template = str(workdir / "source.%(ext)s")
     run_ytdlp([
@@ -289,7 +327,7 @@ def download_source(url, workdir):
         "--no-playlist",
         "--ignore-config",
         *ytdlp_ffmpeg_args(),
-        "-f", "ba/best",
+        "-f", source_format(url),
         "--write-info-json",
         "--write-thumbnail",
         "--convert-thumbnails", "jpg",

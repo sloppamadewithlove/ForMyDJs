@@ -21,6 +21,21 @@ from app.updates import check_for_update
 STATIC_ROOT = STATIC.resolve()
 
 
+def _parse_optional_bool(value):
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    text = str(value).strip().lower()
+    if text in {"1", "true", "yes", "on"}:
+        return True
+    if text in {"0", "false", "no", "off"}:
+        return False
+    return None
+
+
 def static_file(request_path):
     """Resolve a URL path inside the bundled static root.
 
@@ -128,13 +143,18 @@ class Handler(SimpleHTTPRequestHandler):
             link = (payload.get("link") or "").strip()
             output_format = (payload.get("format") or "aiff").lower()
             output_dir = (payload.get("output_dir") or "").strip()
+            restore = payload.get("restore")
             if not link:
                 self.send_json({"error": "Missing link"}, 400)
                 return
             if not output_dir:
                 self.send_json({"error": "Choose an output folder before downloading."}, 400)
                 return
-            self.send_json({"job": enqueue("url", link, output_format, output_dir)})
+            if output_format not in {"wav", "aiff", "mp3", "original"}:
+                self.send_json({"error": f"Unsupported format: {output_format}"}, 400)
+                return
+            restore = _parse_optional_bool(restore)
+            self.send_json({"job": enqueue("url", link, output_format, output_dir, restore=restore)})
             return
 
         if parsed.path == "/api/upload":
@@ -144,6 +164,7 @@ class Handler(SimpleHTTPRequestHandler):
             })
             output_format = (form.getfirst("format") or "aiff").lower()
             output_dir = (form.getfirst("output_dir") or "").strip()
+            restore = _parse_optional_bool(form.getfirst("restore"))
             file_item = form["file"] if "file" in form else None
             if file_item is None or not file_item.filename:
                 self.send_json({"error": "Missing file"}, 400)
@@ -151,12 +172,15 @@ class Handler(SimpleHTTPRequestHandler):
             if not output_dir:
                 self.send_json({"error": "Choose an output folder before converting."}, 400)
                 return
+            if output_format not in {"wav", "aiff", "mp3", "original"}:
+                self.send_json({"error": f"Unsupported format: {output_format}"}, 400)
+                return
             upload_dir = CACHE_DIR / "uploads" / uuid.uuid4().hex
             upload_dir.mkdir(parents=True, exist_ok=True)
             upload_path = upload_dir / sanitize(file_item.filename)
             with upload_path.open("wb") as handle:
                 shutil.copyfileobj(file_item.file, handle)
-            self.send_json({"job": enqueue("file", str(upload_path), output_format, output_dir)})
+            self.send_json({"job": enqueue("file", str(upload_path), output_format, output_dir, restore=restore)})
             return
 
         if parsed.path == "/api/cache/clear":

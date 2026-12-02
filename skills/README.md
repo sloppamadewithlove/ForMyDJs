@@ -19,7 +19,8 @@ You still need `ffmpeg` and `yt-dlp` as system tools:
 Verify:
 
 ```bash
-formydj version          # prints 0.2.0
+formydj version          # prints 0.3.0
+formydj setup            # verifies ffmpeg, yt-dlp, and Audio-DLSS runtime
 formydj check-update     # confirms it can reach GitHub
 ```
 

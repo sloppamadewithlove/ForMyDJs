@@ -14,9 +14,10 @@ RUN apt-get update \
 RUN pip install --no-cache-dir --upgrade pip yt-dlp
 
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE ./
+COPY pyproject.toml README.md LICENSE THIRD_PARTY_NOTICES.md ./
 COPY app ./app
-RUN pip install --no-cache-dir .
+# Use PyTorch's lean CPU-only wheels in Docker so Audio-DLSS is auto-enabled without multi-GB CUDA bloat.
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu .
 
 RUN useradd --create-home --uid 10001 appuser \
     && mkdir -p /downloads "/home/appuser/Library/Application Support/ForMyDJ" \

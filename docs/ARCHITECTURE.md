@@ -25,6 +25,7 @@ app.updates ────────┘
 | `updates.py` | Release checks and update-cache policy |
 | `audio_analysis.py` | Decode, key, BPM, and waveform analysis |
 | `media.py` | Source probing/download, metadata, passthrough, and conversion |
+| `restoration.py` | 32-bit float unclipping, spectral cutoff scan, Audio-DLSS high-band restoration, and 24-bit `0x0001` WAV / `FORM/AIFF` export |
 | `jobs.py` | Job state, worker scheduling, processing, snapshots, and report rotation |
 | `http_api.py` | Static files, local JSON routes, upload handling, and HTTP startup |
 | `cli.py` | Command parsing and terminal presentation |

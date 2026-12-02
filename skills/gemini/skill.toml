@@ -5,11 +5,11 @@
 
 [skill]
 name = "formydj"
-version = "0.2.0"
+version = "0.3.0"
 description = """
-Local audio downloader/converter for DJs. Wraps yt-dlp + ffmpeg with smart
-source-matching (MP3 → MP3 bit-exact, WAV → WAV, FLAC → AIFF, Opus/AAC → MP3)
-and bit-exact passthrough when source codec matches target format.
+Local audio downloader/converter for DJs with auto-enabled Audio-DLSS 24-bit
+WAV/AIFF restoration. Wraps yt-dlp + ffmpeg with smart source-matching and
+bit-exact passthrough when source codec matches target format.
 """
 
 [skill.activation]

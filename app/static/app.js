@@ -350,8 +350,11 @@ async function uploadFiles(fileList) {
   }
   for (const file of fileList) {
     const body = new FormData();
+    const chosenFormat = state.userOverrodeFormat
+      ? state.format
+      : (pickFormatForFile(file.name) || state.format);
     body.append('file', file);
-    body.append('format', pickFormatForFile(file.name) || state.format);
+    body.append('format', chosenFormat);
     body.append('output_dir', state.outputFolder);
     try {
       const response = await fetch('/api/upload', { method: 'POST', body });
@@ -772,6 +775,17 @@ function buildCrateDetail(job) {
   const meta = (job.report && job.report.metadata) || {};
   const sourceQuality = formatSourceQuality(meta);
   if (sourceQuality) stats.push(['Source', sourceQuality]);
+  const rest = job.restoration || (job.report && job.report.restoration) || null;
+  if (rest && rest.final_true_peak_dbtp !== undefined) {
+    stats.push(['True Peak', `${rest.final_true_peak_dbtp} dBTP`]);
+  }
+  if (rest && rest.cutoff_hz) {
+    const isNeural = typeof rest.mode === 'string' && rest.mode.startsWith('neural_');
+    const topStr = isNeural
+      ? `${(rest.cutoff_hz / 1000).toFixed(1)} → 20.5 kHz`
+      : `${(rest.cutoff_hz / 1000).toFixed(1)} kHz`;
+    stats.push(['Spectrum', topStr]);
+  }
   for (const [label, value] of stats) grid.appendChild(makeDetailStat(label, value));
   detail.appendChild(grid);
 
@@ -952,7 +966,7 @@ els.linkForm.addEventListener('submit', async (event) => {
   await submitLink(link);
 });
 
-const FORMAT_LABELS = { wav: 'WAV', aiff: 'AIFF', mp3: 'MP3 320' };
+const FORMAT_LABELS = { wav: 'WAV 24', aiff: 'AIFF 24', mp3: 'MP3 320' };
 
 els.formatSelect.addEventListener('change', (event) => {
   const value = /** @type {HTMLSelectElement} */ (event.target).value;

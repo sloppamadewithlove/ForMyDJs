@@ -41,6 +41,9 @@ if [ -f "$ICON_SOURCE" ]; then
   ICON_KEY=$'  <key>CFBundleIconFile</key>\n  <string>AppIcon</string>'
 fi
 
+APP_VERSION=$(awk -F'"' '/^VERSION[[:space:]]*=/ {print $2; exit}' "$ROOT/app/config.py")
+APP_VERSION="${APP_VERSION:-0.3.0}"
+
 cat > "$CONTENTS/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -53,9 +56,9 @@ cat > "$CONTENTS/Info.plist" <<PLIST
   <key>CFBundleIdentifier</key>
   <string>com.sloppamadewithlove.formydj</string>
   <key>CFBundleVersion</key>
-  <string>0.2.0</string>
+  <string>${APP_VERSION}</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.2.0</string>
+  <string>${APP_VERSION}</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleExecutable</key>
@@ -143,11 +146,62 @@ cat > "$LAUNCHER_M" <<'M'
     }
 }
 
+- (NSString *)resolvePythonExecutable {
+    NSDictionary *env = [[NSProcessInfo processInfo] environment];
+    NSString *override = env[@"FORMYDJ_PYTHON"];
+    if (override.length > 0 && [[NSFileManager defaultManager] isExecutableFileAtPath:override]) {
+        return override;
+    }
+    NSString *managedVenvPy = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/ForMyDJ/venv/bin/python3"];
+    NSArray<NSString *> *candidates = @[
+        managedVenvPy,
+        @"/opt/homebrew/bin/python3.12",
+        @"/opt/homebrew/bin/python3.11",
+        @"/opt/homebrew/bin/python3.10",
+        @"/opt/homebrew/bin/python3.9",
+        @"/opt/homebrew/bin/python3",
+        @"/usr/local/bin/python3.12",
+        @"/usr/local/bin/python3.11",
+        @"/usr/local/bin/python3.10",
+        @"/usr/local/bin/python3.9",
+        @"/usr/local/bin/python3",
+        @"/usr/bin/python3"
+    ];
+    for (NSString *candidate in candidates) {
+        if (![[NSFileManager defaultManager] isExecutableFileAtPath:candidate]) continue;
+        NSTask *probe = [[NSTask alloc] init];
+        probe.executableURL = [NSURL fileURLWithPath:candidate];
+        probe.arguments = @[@"-c", @"import numpy, scipy, torch"];
+        probe.standardOutput = [NSPipe pipe];
+        probe.standardError = [NSPipe pipe];
+        if ([probe launchAndReturnError:nil]) {
+            [probe waitUntilExit];
+            if (probe.terminationStatus == 0) return candidate;
+        }
+    }
+    for (NSString *candidate in candidates) {
+        if (![[NSFileManager defaultManager] isExecutableFileAtPath:candidate]) continue;
+        NSTask *probe = [[NSTask alloc] init];
+        probe.executableURL = [NSURL fileURLWithPath:candidate];
+        probe.arguments = @[@"-c", @"import sys; sys.exit(0 if (3, 9) <= sys.version_info[:2] < (3, 13) else 1)"];
+        probe.standardOutput = [NSPipe pipe];
+        probe.standardError = [NSPipe pipe];
+        if ([probe launchAndReturnError:nil]) {
+            [probe waitUntilExit];
+            if (probe.terminationStatus == 0) return candidate;
+        }
+    }
+    for (NSString *candidate in candidates) {
+        if ([[NSFileManager defaultManager] isExecutableFileAtPath:candidate]) return candidate;
+    }
+    return @"/usr/bin/python3";
+}
+
 - (void)startServer {
     NSString *resourcePath = [[NSBundle mainBundle] resourcePath];
 
     self.serverTask = [[NSTask alloc] init];
-    self.serverTask.executableURL = [NSURL fileURLWithPath:@"/usr/bin/python3"];
+    self.serverTask.executableURL = [NSURL fileURLWithPath:[self resolvePythonExecutable]];
     self.serverTask.arguments = @[@"-m", @"app.server"];
     self.serverTask.currentDirectoryURL = [NSURL fileURLWithPath:resourcePath];
 
@@ -247,7 +301,14 @@ int main(int argc, const char * argv[]) {
 
 M
 
-/usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
+if ! /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ" 2>/dev/null; then
+  FALLBACK_SDK="/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk"
+  if [ -d "$FALLBACK_SDK" ]; then
+    /usr/bin/clang -isysroot "$FALLBACK_SDK" -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
+  else
+    /usr/bin/clang -fobjc-arc -mmacosx-version-min=12.0 "$LAUNCHER_M" -framework Cocoa -framework WebKit -o "$MACOS/ForMyDJ"
+  fi
+fi
 rm -f "$LAUNCHER_C" "$LAUNCHER_M"
 
 echo "Built $APP"

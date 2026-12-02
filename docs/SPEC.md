@@ -176,7 +176,7 @@ Rekordbox XML is not a v1 requirement.
 
 ## Audio Truths
 
-Converting MP3 or another lossy source to WAV/AIFF does not improve audio quality. It only creates a lossless container around audio that has already lost information. WAV/AIFF can still be useful for DJ playback compatibility, editing workflows, and avoiding further generation loss, but it will not restore detail removed by MP3, Opus, AAC, or a platform transcode.
+Plain container conversion from MP3 or another lossy source to 16-bit WAV/AIFF does not recover lost information. When exporting lossy audio to WAV or AIFF (`app/restoration.py`), ForMyDJ automatically enables the 6-stage Audio-DLSS pipeline: it excludes YouTube DRC ("Stable Volume") streams when clean streams exist, decodes directly to 32-bit float (with native float Opus + 28-bit SoXR resampling on 48 kHz YouTube tracks) to rescue >0 dBFS intersample overshoots to `-0.3 dBTP`, bypasses neural synthesis on intact 20 kHz masters, reconstructs missing `[cutoff, 20.5 kHz]` instrument harmonics on low-passed transcodes via deterministic 44.1 kHz band-split restoration (`Apollo` / `MPASCNet`) fused through a 1025-tap complementary Kaiser passband lock + asymmetric anti-bleed co-gate + quadrature/pan stereo repair, and writes either a Pioneer CDJ-safe `0x0001` (`WAVE_FORMAT_PCM`) 24-bit WAV file (`pcm_s24le`) or a canonical `FORM/AIFF` 24-bit AIFF file (`pcm_s24be`, with ID3v2 tags and cover art).
 
 Best quality behavior:
 

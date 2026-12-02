@@ -1,49 +1,64 @@
 # ForMyDJ
 
-ForMyDJ is a local, cross-platform tool for turning authorized music links and audio files into clean, DJ-library-ready files.
+ForMyDJ is a local, cross-platform DJ audio tool that turns authorized music links (SoundCloud, YouTube) and local files into clean, club-ready **24-bit WAV, 24-bit AIFF, or 320 kbps MP3** tracks — with **Audio-DLSS** restoration **auto-enabled** for lossy-to-WAV/AIFF conversions.
 
-## Download ForMyDJ
+> **Curious how Audio-DLSS works?** Read the plain-English, kid-friendly breakdown of our research, lab tests, and **97.6%+** accuracy results right here on GitHub in **[`research/`](research/README.md)**. *(Hosted to read online — automatically excluded from app downloads, Python packages, and GitHub ZIP downloads so your install stays tiny!)*
+
+## Download ForMyDJ (Small & Easy)
+
+| What you download | Size | Notes |
+|---|---|---|
+| **macOS App (`ForMyDJ-macOS-*.zip`)** | **~1.7 MB** | Double-click desktop app (`ForMyDJ.app`); Audio-DLSS is auto-enabled |
+| **Python Package (`formydj`)** | **~60 KB** | Cross-platform CLI + local web UI for macOS, Windows, and Linux |
+| **Audio-DLSS Neural Model (`Apollo`)** | **63 MB** | Downloaded *once* on demand (SHA-256 verified) only when restoring compressed audio |
+| **`research/` folder** | **0 B downloaded** | Read on GitHub only — excluded from every release & ZIP archive |
 
 ### macOS desktop app
 
-Use the latest macOS app release. This is the normal download path for Mac
-users:
+Use the latest macOS app release. This is the fastest download path for Mac users:
 
 1. Open the [latest release](https://github.com/sloppamadewithlove/ForMyDJs/releases/latest).
-2. Download `ForMyDJ-macOS-*.zip`.
+2. Download `ForMyDJ-macOS-*.zip` (~1.7 MB).
 3. Unzip it and move `ForMyDJ.app` to `/Applications`.
-4. Open ForMyDJ.
-
-The app checks GitHub for newer releases and shows an update banner when a
-newer version is available.
-
-Current public releases still need two local media tools installed once:
+4. Install the two local media tools once:
 
 ```bash
 brew install ffmpeg yt-dlp
 ```
 
-Those tools are what let ForMyDJ fetch authorized SoundCloud/YouTube media and
-convert it into DJ-library-ready audio. The product goal is to bundle these
-inside the macOS release so regular users only download ForMyDJ.
+5. Open `ForMyDJ.app` (on first launch, right-click → **Open** if macOS prompts for an unidentified developer).
 
-### Windows and Linux
+Audio-DLSS 24-bit WAV/AIFF restoration is **auto-enabled**. On your first lossy-to-WAV/AIFF conversion, ForMyDJ automatically finds your local Python audio runtime (or creates a small isolated runtime under `~/Library/Application Support/ForMyDJ/venv`) and downloads the verified 63 MB `Apollo` model once.
 
-There is no Windows `.exe` or Linux desktop package yet. Windows and Linux
-users can use the source/CLI install today:
+The app checks GitHub for newer releases and shows an update banner when a newer version is available.
+
+### Windows and Linux (and macOS CLI)
+
+ForMyDJ works across **Windows, Linux, and macOS** via Python (3.9–3.12), giving you both the CLI (`formydj`) and the full local browser UI (`formydj serve`). Audio-DLSS is **included and auto-enabled by default**:
 
 ```bash
+# macOS
+brew install ffmpeg yt-dlp
 pip install "git+https://github.com/sloppamadewithlove/ForMyDJs.git"
-formydj version
+
+# Windows (with Scoop or winget)
+scoop install ffmpeg yt-dlp
+pip install "git+https://github.com/sloppamadewithlove/ForMyDJs.git"
+
+# Linux (uses PyTorch's lean CPU wheels to keep disk size small)
+sudo apt-get install ffmpeg
+pip install yt-dlp
+pip install --extra-index-url https://download.pytorch.org/whl/cpu "git+https://github.com/sloppamadewithlove/ForMyDJs.git"
 ```
 
-CLI installs also need the local media tools:
+Verify your install and launch the UI:
 
-- Windows: install `ffmpeg` and `yt-dlp` with Scoop, winget, or another package manager.
-- Linux: install `ffmpeg` with your package manager and install `yt-dlp`.
+```bash
+formydj setup
+formydj serve   # opens the local UI at http://127.0.0.1:8765
+```
 
-After installing, run `formydj serve` for the local browser UI or use
-`formydj url ...` / `formydj file ...` directly from the terminal.
+Or convert straight from the terminal with `formydj url ...` / `formydj file ...`.
 
 ### Source-code users
 
@@ -51,9 +66,9 @@ Use the repo source, CLI, or Docker paths below. Docker is only for people who
 want an isolated development/source-code environment. Regular app users do not
 need Docker.
 
-The GitHub **Code -> Download ZIP** button downloads the source code, not a
+The GitHub **Code -> Download ZIP** button downloads the source code (without the `research/` folder), not a
 ready-to-use desktop app. Mac users should use the release ZIP above. Windows
-users should use the CLI/source path until a Windows desktop package exists.
+and Linux users should use the `pip` install above.
 
 ## What ForMyDJ Does
 
@@ -66,7 +81,7 @@ This project is for music you are authorized to access. It does not bypass DRM, 
 - Converts output to WAV, AIFF, or 320 kbps MP3 with `ffmpeg`.
 - Smart-matches the output format to the source: paste an MP3 link → MP3, drop a WAV file → WAV. Pre-download probe inspects the source codec and flips the format dropdown automatically; you can still override before pressing Download.
 - Bit-exact passthrough when the source already matches the chosen format (no re-encode, no quality loss for MP3→MP3 or WAV→WAV).
-- Standardizes converted WAV/AIFF output to 44.1 kHz, 16-bit, stereo. Passthrough copies keep the source rate and depth.
+- Upgrades lossy-to-WAV and lossy-to-AIFF exports into CDJ-safe 24-bit `0x0001` PCM WAV (`pcm_s24le`) and 24-bit `FORM/AIFF` (`pcm_s24be`, with ID3v2 tags + embedded cover art), applying `-0.3 dBTP` 4x lookahead true-peak headroom and auto-enabled Audio-DLSS restoration (including YouTube DRC exclusion and Opus CELT spatial repair). Passthrough copies keep the source rate and depth.
 - Trims leading and trailing digital silence on conversions.
 - Preserves useful metadata and writes clean filenames as `Song Title - Artist`.
 - Warns when lossless output is created from a lossy source.
@@ -292,10 +307,11 @@ Skill manifests for the major AI agents are in `skills/` (see [skills/README.md]
 | `formydj file <path>` | Convert a local audio file |
 | `formydj probe <link>` | Inspect metadata + codec without downloading |
 | `formydj serve` | Launch the local web UI on port 8765 |
+| `formydj setup` | Verify tools, ready Audio-DLSS, and clean old model caches |
 | `formydj version` | Print installed version |
 | `formydj check-update` | Check GitHub for a newer release |
 
-Common flags: `--format auto\|mp3\|wav\|aiff` (default `auto` matches source), `--output DIR` (default is the current working directory), `--json` for machine-readable output.
+Common flags: `--format auto\|mp3\|wav\|aiff` (default `auto` matches source), `--restore` / `--no-restore` (Audio-DLSS 24-bit WAV/AIFF is auto-enabled for WAV/AIFF; `--no-restore` switches to plain 16-bit), `--engine auto\|apollo\|mpascnet`, `--output DIR` (default is the current working directory), `--json` for machine-readable output.
 
 ## Auto-Update
 
@@ -382,15 +398,27 @@ Windows and Linux desktop wrappers are not shipped yet. The intended Windows rel
 
 ForMyDJ saves completed audio directly in the folder you chose. It keeps temporary working files out of the repo and removes temporary download files after conversion.
 
-## Quality Notes
+## Quality Notes & Audio-DLSS 24-Bit WAV / AIFF Restoration
 
-ForMyDJ can convert a lossy source such as YouTube Opus/AAC or MP3 into WAV or AIFF, but that does not restore lost audio detail. It only places the already-lossy audio into a lossless container. The app warns when this happens so you can decide whether the file is good enough for your DJ workflow.
+Plain container re-wrapping does not recover lost detail, generative noise-diffusion models randomize instrument timbres, and naive `ffmpeg pcm_s24le` writes `0xFFFE` (`WAVE_FORMAT_EXTENSIBLE`) headers that fail on Pioneer CDJs (`E-8305`). ForMyDJ includes an **auto-enabled 6-stage Audio-DLSS pipeline** in `app/restoration.py` (**97.59%** accuracy on SoundCloud 160k AAC and **97.69%** accuracy on YouTube Opus vs. real store-bought studio masters — see the full plain-English write-up in [`research/`](research/README.md)):
+
+1. **Unclipped Float Decode & Clean Source Selection:** Excludes YouTube DRC ("Stable Volume") streams when clean streams exist, decodes lossy audio directly to 32-bit float (using native float Opus + 28-bit SoXR resampling on 48 kHz YouTube tracks to rescue `+0` to `+2 dBTP` intersample overshoots), and scans active windows across the track to separate low-passed rips (`<= 18.0 kHz` or low-Nyquist `22/32 kHz`) from intact `20 kHz` masters.
+2. **Deterministic Music Sub-Band Prediction (`Apollo`):** Intact `20 kHz` masters bypass neural synthesis untouched. Low-passed files run deterministic `44.1 kHz` band-split music restoration (`Apollo` on Apple Metal `MPS` / `CUDA`, with an in-memory LAME codec-domain conditioning bridge for Fake-320 / AAC / Opus transcodes; `MPASCNet` fallback on CPU).
+3. **Anti-Bleed Co-Envelope Lock & Spatial Stereo Repair:** A 1025-tap complementary linear-phase Kaiser FIR locks `0 -> cutoff` to the decoded passband without altering surviving instruments, while asymmetric inter-hit anti-bleed gating suppresses hiss bleed on quiet passages, quadrature stereo synthesis restores collapsed `>15.2 kHz` YouTube Opus stereo width, and L/R coherence clamping (`rho >= 0.35`) protects club mono systems. (Note: deterministic synthesis reconstructs time-locked upper harmonics from surviving overtones and rescues codec decode overshoots; it cannot recover discarded original studio phase or undo clipping baked into an upstream master.)
+4. **CDJ-Safe 24-Bit `0x0001` WAV & `FORM/AIFF` Export:** Applies 4x-oversampled `-0.3 dBTP` lookahead de-overshoot limiting and deterministic 24-bit TPDF dither, writing either a canonical `0x0001` `WAVE_FORMAT_PCM` WAV (`pcm_s24le`) or a canonical uncompressed `FORM/AIFF` (`pcm_s24be`, losslessly muxed with ID3v2 tags and cover art) with bit-identical 24-bit audio samples across both containers. Pretrained weights (`63 MB` Apollo) download once on demand with SHA-256 verification (`weights_only=True`); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Example SoundCloud / MP3-to-24-bit WAV & AIFF verification:
+
+```bash
+formydj url "https://soundcloud.com/higherstatesmusic/roger-martinez-wanna-be-with-you-roger-martinez-healing-darkness-remix-1" --format aiff --output ./crate
+formydj url "https://soundcloud.com/higherstatesmusic/roger-martinez-wanna-be-with-you-roger-martinez-healing-darkness-remix-1" --format wav --output ./crate
+```
 
 The best available path is:
 
 1. Use the original WAV/AIFF if the platform officially exposes it.
-2. Otherwise use the best available audio stream.
-3. Convert only when the chosen output format requires it.
+2. Otherwise use the best available audio stream (or `--format aiff` / `--format wav` when preparing lossy tracks for club playback).
+3. Avoid lossy-to-lossy re-encoding.
 
 ## Project Structure
 
@@ -401,6 +429,7 @@ app/
   updates.py         GitHub release checks and cache
   audio_analysis.py  Key, BPM, waveform, and decode pipeline
   media.py           Source probing, metadata, passthrough, and conversion
+  restoration.py     Unclipped float decode, Audio-DLSS high-band splice, and 24-bit WAV/AIFF writers
   jobs.py            Shared CLI/HTTP job lifecycle and report persistence
   http_api.py        Static-file server and local JSON API
   server.py          Stable `python -m app.server` launcher
@@ -415,6 +444,7 @@ skills/
   codex/AGENTS.md    Codex / generic agent guidance
   gemini/skill.toml  Gemini CLI skill manifest
 pyproject.toml       Installable Python package (exposes `formydj` CLI)
+research/            Plain-English Audio-DLSS research & benchmarks (GitHub web only; excluded from downloads)
 docs/SPEC.md         Product and technical spec
 docs/ARCHITECTURE.md Dependency direction and module ownership
 docs/WRAPPER_APPS.md Desktop wrapper architecture and platform status

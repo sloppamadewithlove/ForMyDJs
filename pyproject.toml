@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "formydj"
-version = "0.2.0"
-description = "Local audio downloader/converter for DJs. Source-matching, bit-exact passthrough. Cross-platform CLI + macOS app."
+version = "0.3.0"
+description = "Local audio downloader/converter for DJs with auto-enabled Audio-DLSS 24-bit WAV/AIFF restoration. Cross-platform CLI + macOS app."
 readme = "README.md"
 requires-python = ">=3.9,<3.13"
 license = { file = "LICENSE" }
 authors = [
   { name = "Vyacheslav Porollo" }
 ]
-keywords = ["dj", "audio", "soundcloud", "youtube", "yt-dlp", "ffmpeg", "wav", "aiff", "mp3"]
+keywords = ["dj", "audio", "audio-dlss", "soundcloud", "youtube", "yt-dlp", "ffmpeg", "wav", "aiff", "mp3"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
@@ -28,9 +28,15 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Topic :: Multimedia :: Sound/Audio :: Conversion",
 ]
-dependencies = []
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "torch>=2.2",
+]
 
 [project.optional-dependencies]
+# Backwards-compatible alias: Audio-DLSS dependencies are now included by default.
+restore = []
 dev = ["pytest>=7"]
 
 [project.urls]
@@ -43,7 +49,7 @@ formydj = "app.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
-exclude = ["tests*", "scripts*", "dist*"]
+exclude = ["tests*", "scripts*", "dist*", "research*", "docs*"]
 
 [tool.setuptools.package-data]
 "app" = ["static/*", "static/**/*"]

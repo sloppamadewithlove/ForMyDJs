@@ -4,13 +4,14 @@ import os
 from pathlib import Path
 
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 GITHUB_REPO = "sloppamadewithlove/ForMyDJs"
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC = APP_DIR / "static"
 DEFAULT_OUTPUT = Path.home() / "Downloads" / "ForMyDJ"
 CACHE_DIR = Path.home() / "Library" / "Application Support" / "ForMyDJ"
+RESTORE_VENV_DIR = CACHE_DIR / "venv"
 ACTIVE_METADATA = CACHE_DIR / "metadata-active.jsonl"
 UPDATE_CACHE = CACHE_DIR / "update-check.json"
 
