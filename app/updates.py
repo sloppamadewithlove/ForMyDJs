@@ -60,6 +60,9 @@ def check_for_update(force=False, timeout=UPDATE_CHECK_TIMEOUT_SECONDS):
     if not force:
         cached = _read_update_cache()
         if cached:
+            cached["current"] = VERSION
+            latest_cached = cached.get("latest") or ""
+            cached["update_available"] = bool(latest_cached) and version_is_newer(latest_cached, VERSION)
             cached["source"] = "cache"
             return cached
 

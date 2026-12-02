@@ -29,6 +29,10 @@ Instead of using just one blurry score, we graded every converted song on **10 s
 
 ## Scorecard 1: SoundCloud (`160 kbps` AAC → 24-Bit WAV/AIFF)
 
+<p align="center">
+  <img src="audio-dlss-soundcloud-scorecard.png" alt="SoundCloud 160k AAC Audio-DLSS 10-Dimension Scorecard" width="760" />
+</p>
+
 SoundCloud streams compress studio masters by **89%** and chop off everything above **`~16 kHz`**. Look at how our engine improved across versions — measured on **held-out test tracks** (*PAWSA — WORLDWIDE* and *Orange Gardens*) plus *Roger Martinez — Wanna Be With You (Healing Darkness Remix)*:
 
 | Musical Dimension | Raw SoundCloud Stream | Audio-DLSS v2 (Early) | Audio-DLSS v3 | **Audio-DLSS v4 (Shipped)** |

@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import uuid
 import webbrowser
@@ -19,6 +20,44 @@ from app.updates import check_for_update
 
 
 STATIC_ROOT = STATIC.resolve()
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _is_local_host_header(host_header):
+    """Ensure the HTTP Host header points only to localhost (blocks DNS-rebinding)."""
+    if not host_header:
+        return True
+    candidate = str(host_header).strip().lower()
+    parsed = urlparse(f"http://{candidate}")
+    return (parsed.hostname or "").lower() in LOCAL_HOSTS
+
+
+def _is_local_origin(value):
+    """Ensure Origin/Referer headers on mutating POSTs come only from localhost (blocks CSRF)."""
+    if not value:
+        return True
+    parsed = urlparse(str(value).strip())
+    return parsed.scheme in {"http", "https"} and (parsed.hostname or "").lower() in LOCAL_HOSTS
+
+
+def _is_valid_http_url(url):
+    """Allow only http(s) URLs and block leading-dash flag injection into yt-dlp."""
+    text = (url or "").strip()
+    if not text or text.startswith("-"):
+        return False
+    parsed = urlparse(text)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def _clear_temp_cache():
+    """Clear temporary uploads and metadata caches without deleting verified AI models or venv."""
+    shutil.rmtree(CACHE_DIR / "uploads", ignore_errors=True)
+    for pattern in ("metadata-*.jsonl*", "metadata-active.jsonl", "update-check.json"):
+        for item in CACHE_DIR.glob(pattern):
+            try:
+                item.unlink()
+            except OSError:
+                pass
 
 
 def _parse_optional_bool(value):
@@ -60,6 +99,24 @@ def choose_output_folder(current_path):
     if not default_path.exists():
         default_path = default_path.parent if default_path.parent.exists() else Path.home()
 
+    if sys.platform != "darwin":
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+
+            root = tk.Tk()
+            root.withdraw()
+            chosen = filedialog.askdirectory(
+                title="Choose ForMyDJ output folder",
+                initialdir=str(default_path),
+            )
+            root.destroy()
+            return chosen.rstrip("/\\") or None
+        except Exception as exc:
+            raise RuntimeError(
+                "Could not open folder picker on this OS. Set FORMYDJ_OUTPUT_DIR or use the CLI (--output)."
+            ) from exc
+
     script = """
 on run argv
   set defaultPath to POSIX file (item 1 of argv)
@@ -91,7 +148,33 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0")
         self.send_header("Pragma", "no-cache")
         self.send_header("Expires", "0")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'",
+        )
         super().end_headers()
+
+    def _reject_if_untrusted_request(self, *, require_local_origin=False):
+        headers = getattr(self, "headers", None)
+        if not headers:
+            return False
+        host_header = headers.get("Host")
+        if host_header and not _is_local_host_header(host_header):
+            self.send_json({"error": "Forbidden host"}, 403)
+            return True
+        if require_local_origin:
+            origin = headers.get("Origin")
+            if origin and not _is_local_origin(origin):
+                self.send_json({"error": "Cross-origin requests are not allowed"}, 403)
+                return True
+            referer = headers.get("Referer")
+            if referer and not _is_local_origin(referer):
+                self.send_json({"error": "Cross-origin requests are not allowed"}, 403)
+                return True
+        return False
 
     def send_head(self):
         # Defeat conditional-request 304s: strip the request validators so
@@ -110,6 +193,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self._reject_if_untrusted_request():
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/api/jobs":
             default_output = configured_default_output()
@@ -128,6 +213,9 @@ class Handler(SimpleHTTPRequestHandler):
             if not url:
                 self.send_json({"error": "Missing url"}, 400)
                 return
+            if not _is_valid_http_url(url):
+                self.send_json({"error": "Only http:// and https:// links are supported."}, 400)
+                return
             try:
                 self.send_json(probe_url(url))
             except Exception as exc:
@@ -136,6 +224,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if self._reject_if_untrusted_request(require_local_origin=True):
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/api/jobs":
             length = int(self.headers.get("Content-Length", "0"))
@@ -146,6 +236,9 @@ class Handler(SimpleHTTPRequestHandler):
             restore = payload.get("restore")
             if not link:
                 self.send_json({"error": "Missing link"}, 400)
+                return
+            if not _is_valid_http_url(link):
+                self.send_json({"error": "Only http:// and https:// links are supported."}, 400)
                 return
             if not output_dir:
                 self.send_json({"error": "Choose an output folder before downloading."}, 400)
@@ -184,7 +277,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         if parsed.path == "/api/cache/clear":
-            shutil.rmtree(CACHE_DIR, ignore_errors=True)
+            _clear_temp_cache()
             self.send_json({"ok": True})
             return
 
